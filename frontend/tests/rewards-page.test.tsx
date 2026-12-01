@@ -16,7 +16,7 @@ const { notify, group, router, searchParams } = vi.hoisted(() => ({
   notify: vi.fn(),
   group: { id: 7, name: "Test Group" },
   router: { replace: vi.fn(), push: vi.fn() },
-  searchParams: { current: new URLSearchParams() },
+  searchParams: { current: "" },
 }));
 
 vi.mock("@/components/app-shell", () => ({
@@ -48,7 +48,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => "/groups/7/rewards",
   useRouter: () => router,
-  useSearchParams: () => searchParams.current,
+  useSearchParams: () => new URLSearchParams(searchParams.current),
 }));
 
 const reward = {
@@ -60,16 +60,16 @@ const reward = {
 };
 
 function setPoints(points: number) {
-  vi.mocked(listMembers).mockResolvedValue([
-    { id: 1, points },
-  ] as never);
+  vi.mocked(listMembers).mockResolvedValue([{ id: 1, points }] as never);
 }
 
 async function renderPage() {
   const user = userEvent.setup();
   render(<RewardsPage />);
 
-  await screen.findByText("Free coffee");
+  await vi.waitFor(() => {
+    expect(screen.queryByText("Loading rewards…")).not.toBeInTheDocument();
+  });
 
   return user;
 }
@@ -80,9 +80,9 @@ function rewardRow(title = "Free coffee") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  searchParams.current = new URLSearchParams();
+  searchParams.current = "";
   router.replace.mockImplementation(() => {
-    searchParams.current = new URLSearchParams();
+    searchParams.current = "";
   });
 
   vi.mocked(listRewards).mockResolvedValue([reward]);
@@ -105,26 +105,25 @@ describe("Rewards page", () => {
     render(<RewardsPage />);
 
     expect(
-      await screen.findByText("No rewards yet. Add one for the group.")
+      await screen.findByText("No rewards yet. Add one for the group."),
     ).toBeInTheDocument();
   });
 
   it("shows an error if rewards fail to load", async () => {
     vi.mocked(listRewards).mockRejectedValue(
-      new Error("Could not load rewards")
+      new Error("Could not load rewards"),
     );
 
     render(<RewardsPage />);
 
     expect(
-      await screen.findByText("Could not load rewards")
+      await screen.findByText("Could not load rewards"),
     ).toBeInTheDocument();
 
     expect(notify).toHaveBeenCalledWith("Could not load rewards");
   });
 
   it("creates a reward", async () => {
-    searchParams.current = new URLSearchParams("panel=add");
     const created = {
       id: 2,
       title: "Movie night",
@@ -138,24 +137,25 @@ describe("Rewards page", () => {
       return created;
     });
 
+    searchParams.current = "panel=add";
+
     const user = userEvent.setup();
     const view = render(<RewardsPage />);
-    await screen.findByText("Free coffee");
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Loading rewards…")).not.toBeInTheDocument();
+    });
 
     const dialog = screen.getByRole("dialog");
 
     await user.type(
       within(dialog).getByLabelText("Reward name"),
-      "Movie night"
+      "Movie night",
     );
 
-    await user.type(
-      within(dialog).getByLabelText("Point cost"),
-      "50"
-    );
+    await user.type(within(dialog).getByLabelText("Point cost"), "50");
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Add reward" })
+      within(dialog).getByRole("button", { name: "Add reward" }),
     );
 
     expect(createReward).toHaveBeenCalledWith(7, {
@@ -174,23 +174,22 @@ describe("Rewards page", () => {
   });
 
   it("does not create a reward with an empty name or invalid cost", async () => {
-    searchParams.current = new URLSearchParams("panel=add");
-    const user = userEvent.setup();
-    render(<RewardsPage />);
-    await screen.findByText("Free coffee");
+    searchParams.current = "panel=add";
+
+    const user = await renderPage();
 
     const dialog = screen.getByRole("dialog");
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Add reward" })
+      within(dialog).getByRole("button", { name: "Add reward" }),
     );
 
     expect(
-      within(dialog).getByText("Enter a reward name.")
+      within(dialog).getByText("Enter a reward name."),
     ).toBeInTheDocument();
 
     expect(
-      within(dialog).getByText("Enter whole points, 1 or more.")
+      within(dialog).getByText("Enter whole points, 1 or more."),
     ).toBeInTheDocument();
 
     expect(createReward).not.toHaveBeenCalled();
@@ -210,9 +209,7 @@ describe("Rewards page", () => {
 
     const user = await renderPage();
 
-    await user.click(
-      within(rewardRow()).getByRole("button", { name: "Edit" })
-    );
+    await user.click(within(rewardRow()).getByRole("button", { name: "Edit" }));
 
     const dialog = screen.getByRole("dialog");
 
@@ -225,9 +222,7 @@ describe("Rewards page", () => {
     await user.clear(costInput);
     await user.type(costInput, "40");
 
-    await user.click(
-      within(dialog).getByRole("button", { name: "Save" })
-    );
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(updateReward).toHaveBeenCalledWith(7, 1, {
       title: "Coffee and snacks",
@@ -235,9 +230,7 @@ describe("Rewards page", () => {
       scope: "Personal",
     });
 
-    expect(
-      await screen.findByText("Coffee and snacks")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Coffee and snacks")).toBeInTheDocument();
 
     expect(notify).toHaveBeenCalledWith("Reward updated");
   });
@@ -251,14 +244,15 @@ describe("Rewards page", () => {
     const user = await renderPage();
 
     await user.click(
-      within(rewardRow()).getByRole("button", { name: "Redeem" })
+      within(rewardRow()).getByRole("button", { name: "Redeem" }),
     );
 
     expect(redeemReward).toHaveBeenCalledWith(7, 1);
 
     await vi.waitFor(() => {
-      expect(screen.getByText("Your points:").parentElement)
-        .toHaveTextContent("70");
+      expect(screen.getByText("Your points:").parentElement).toHaveTextContent(
+        "70",
+      );
     });
 
     expect(notify).toHaveBeenCalledWith("Redeemed: Free coffee");
@@ -274,10 +268,7 @@ describe("Rewards page", () => {
     });
 
     expect(redeemButton).toBeDisabled();
-    expect(redeemButton).toHaveAttribute(
-      "title",
-      "Need 20 more points"
-    );
+    expect(redeemButton).toHaveAttribute("title", "Need 20 more points");
 
     await user.click(redeemButton);
 
@@ -285,62 +276,67 @@ describe("Rewards page", () => {
   });
 
   it("removes a reward after confirmation", async () => {
+    searchParams.current = "panel=remove";
+
     vi.mocked(deleteReward).mockImplementation(async () => {
       vi.mocked(listRewards).mockResolvedValue([]);
     });
 
     const user = await renderPage();
 
-    await user.click(
-      within(rewardRow()).getByRole("button", { name: "Remove" })
-    );
+    const dialog = screen.getByRole("dialog");
+
+    expect(await within(dialog).findByText("Free coffee")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
 
     expect(deleteReward).not.toHaveBeenCalled();
 
-    await user.click(
-      within(rewardRow()).getByRole("button", { name: "Remove" })
-    );
-
-    expect(deleteReward).toHaveBeenCalledWith(7, 1);
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
 
     await vi.waitFor(() => {
-      expect(screen.queryByText("Free coffee")).not.toBeInTheDocument();
+      expect(deleteReward).toHaveBeenCalledWith(7, 1);
     });
 
     expect(notify).toHaveBeenCalledWith("Reward removed");
   });
 
   it("cancels removing a reward", async () => {
+    searchParams.current = "panel=remove";
+
     const user = await renderPage();
 
-    await user.click(
-      within(rewardRow()).getByRole("button", { name: "Remove" })
-    );
+    const dialog = screen.getByRole("dialog");
 
-    await user.click(
-      within(rewardRow()).getByRole("button", { name: "Cancel" })
-    );
+    await within(dialog).findByText("Free coffee");
+
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     expect(deleteReward).not.toHaveBeenCalled();
-    expect(screen.getByText("Free coffee")).toBeInTheDocument();
 
-    expect(
-      within(rewardRow()).getByRole("button", { name: "Redeem" })
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Free coffee")).toBeInTheDocument();
   });
 
-  it("hides Remove when the current user did not create the reward", async () => {
-    vi.mocked(listRewards).mockResolvedValue([
-      { ...reward, createdBy: 2 },
-    ]);
+  it("hides Remove on the list when the current user did not create the reward", async () => {
+    vi.mocked(listRewards).mockResolvedValue([{ ...reward, createdBy: 2 }]);
 
     await renderPage();
 
     expect(
-      within(rewardRow()).queryByRole("button", { name: "Remove" })
+      within(rewardRow()).queryByRole("button", { name: "Remove" }),
     ).not.toBeInTheDocument();
     expect(
-      within(rewardRow()).getByRole("button", { name: "Redeem" })
+      within(rewardRow()).getByRole("button", { name: "Redeem" }),
     ).toBeInTheDocument();
+  });
+
+  it("does not display an Add reward button on the main page", async () => {
+    await renderPage();
+
+    expect(
+      screen.queryByRole("button", { name: "Add reward" }),
+    ).not.toBeInTheDocument();
   });
 });
