@@ -168,3 +168,46 @@ def test_list_rewards_rejects_non_member(client, auth_header, as_user):
     )
 
     assert response.status_code == 403
+
+
+def test_list_rewards_excludes_redeemed(client, auth_header):
+    redeem = client.post("/rewards/1/redeem", headers=auth_header)
+    assert redeem.status_code == 200
+
+    response = client.get("/rewards", headers=auth_header, params={"group_id": 1})
+
+    assert response.status_code == 200
+    rewards = response.json()
+    assert len(rewards) == 2
+    assert all(reward["id"] != 1 for reward in rewards)
+
+
+def test_reward_history_empty_before_redemptions(client, auth_header):
+    response = client.get("/rewards/history", headers=auth_header, params={"group_id": 1})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_reward_history_lists_redeemed(client, auth_header):
+    redeem = client.post("/rewards/1/redeem", headers=auth_header)
+    assert redeem.status_code == 200
+
+    response = client.get("/rewards/history", headers=auth_header, params={"group_id": 1})
+
+    assert response.status_code == 200
+    history = response.json()
+    assert len(history) == 1
+    assert history[0]["id"] == 1
+    assert history[0]["name"] == "Free coffee run"
+    assert history[0]["cost"] == 30
+    assert history[0]["redeemed_by"] == 1
+    assert history[0]["redeemed_at"]
+
+
+def test_reward_history_rejects_non_member(client, auth_header, as_user):
+    as_user(8)
+
+    response = client.get("/rewards/history", headers=auth_header, params={"group_id": 1})
+
+    assert response.status_code == 403
