@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "@/lib/api/gen/rewards";
@@ -25,26 +24,60 @@ describe("Reward client", () => {
 
   it("lists rewards and converts API responses", async () => {
     vi.mocked(api.listRewards).mockResolvedValue([
-      { id: 1, name: "Free coffee", cost: 30, type: "individual" },
-      { id: 2, name: "Pick dinner", cost: 25, type: "group" },
+      {
+        id: 1,
+        name: "Free coffee",
+        cost: 30,
+        type: "individual",
+        group_id: 7,
+        created_by: 1,
+      },
+
+      {
+        id: 2,
+        name: "Pick dinner",
+        cost: 25,
+        type: "group",
+        group_id: 7,
+        created_by: 1,
+      },
     ]);
 
     const result = await listRewards(7);
 
     expect(api.listRewards).toHaveBeenCalledWith({ group_id: 7 });
     expect(result).toEqual([
-      { id: 1, title: "Free coffee", cost: 30, scope: "Personal" },
-      { id: 2, title: "Pick dinner", cost: 25, scope: "Group" },
+      {
+        id: 1,
+        title: "Free coffee",
+        cost: 30,
+        scope: "Personal",
+        createdBy: 1,
+      },
+      {
+        id: 2,
+        title: "Pick dinner",
+        cost: 25,
+        scope: "Group",
+        createdBy: 1,
+      },
     ]);
   });
 
   it("creates a personal reward", async () => {
     vi.mocked(api.createReward).mockResolvedValue({
-      id: 3, name: "Ice cream", cost: 20, type: "individual",
+      id: 3,
+      name: "Ice cream",
+      cost: 20,
+      type: "individual",
+      group_id: 7,
+      created_by: 1,
     });
 
     const result = await createReward(7, {
-      title: "Ice cream", cost: 20, scope: "Personal",
+      title: "Ice cream",
+      cost: 20,
+      scope: "Personal",
     });
 
     expect(api.createReward).toHaveBeenCalledWith({
@@ -58,11 +91,18 @@ describe("Reward client", () => {
 
   it("trims the reward title before creating", async () => {
     vi.mocked(api.createReward).mockResolvedValue({
-      id: 3, name: "Ice cream", cost: 20, type: "individual",
+      id: 3,
+      name: "Ice cream",
+      cost: 20,
+      type: "individual",
+      group_id: 7,
+      created_by: 1,
     });
 
     await createReward(7, {
-      title: "  Ice cream  ", cost: 20, scope: "Personal",
+      title: "  Ice cream  ",
+      cost: 20,
+      scope: "Personal",
     });
 
     expect(api.createReward).toHaveBeenCalledWith({
@@ -75,11 +115,18 @@ describe("Reward client", () => {
 
   it("updates a group reward", async () => {
     vi.mocked(api.updateReward).mockResolvedValue({
-      id: 2, name: "Movie night", cost: 40, type: "group",
+      id: 2,
+      name: "Movie night",
+      cost: 40,
+      type: "group",
+      group_id: 7,
+      created_by: 1,
     });
 
     const result = await updateReward(7, 2, {
-      title: "Movie night", cost: 40, scope: "Group",
+      title: "Movie night",
+      cost: 40,
+      scope: "Group",
     });
 
     expect(api.updateReward).toHaveBeenCalledWith(2, {
@@ -99,14 +146,18 @@ describe("Reward client", () => {
 
   it("redeems a reward and converts the returned member", async () => {
     vi.mocked(api.redeemReward).mockResolvedValue({
-      id: 1, name: "Jennifer Ye", points: 70,
+      id: 1,
+      name: "Jennifer Ye",
+      points: 70,
     });
 
     const result = await redeemReward(7, 2);
 
     expect(api.redeemReward).toHaveBeenCalledWith(2);
     expect(result).toEqual({
-      id: 1, name: "Jennifer Ye", points: 70,
+      id: 1,
+      name: "Jennifer Ye",
+      points: 70,
     });
   });
 
