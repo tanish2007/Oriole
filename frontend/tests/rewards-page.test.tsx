@@ -12,10 +12,11 @@ import {
   updateReward,
 } from "@/lib/rewards";
 
-const { notify, group, router } = vi.hoisted(() => ({
+const { notify, group, router, searchParams } = vi.hoisted(() => ({
   notify: vi.fn(),
   group: { id: 7, name: "Test Group" },
   router: { replace: vi.fn(), push: vi.fn() },
+  searchParams: { current: new URLSearchParams() },
 }));
 
 vi.mock("@/components/app-shell", () => ({
@@ -47,7 +48,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => "/groups/7/rewards",
   useRouter: () => router,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParams.current,
 }));
 
 const reward = {
@@ -79,6 +80,10 @@ function rewardRow(title = "Free coffee") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  searchParams.current = new URLSearchParams();
+  router.replace.mockImplementation(() => {
+    searchParams.current = new URLSearchParams();
+  });
 
   vi.mocked(listRewards).mockResolvedValue([reward]);
   setPoints(100);
@@ -119,6 +124,7 @@ describe("Rewards page", () => {
   });
 
   it("creates a reward", async () => {
+    searchParams.current = new URLSearchParams("panel=add");
     const created = {
       id: 2,
       title: "Movie night",
@@ -132,9 +138,9 @@ describe("Rewards page", () => {
       return created;
     });
 
-    const user = await renderPage();
-
-    await user.click(screen.getByRole("button", { name: "Add reward" }));
+    const user = userEvent.setup();
+    const view = render(<RewardsPage />);
+    await screen.findByText("Free coffee");
 
     const dialog = screen.getByRole("dialog");
 
@@ -158,15 +164,20 @@ describe("Rewards page", () => {
       scope: "Group",
     });
 
-    expect(await screen.findByText("Movie night")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(notify).toHaveBeenCalledWith("Reward added");
+    expect(router.replace).toHaveBeenCalledWith("/groups/7/rewards");
+
+    // jsdom does not re-render on router.replace; simulate the cleared panel.
+    view.rerender(<RewardsPage />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Movie night")).toBeInTheDocument();
   });
 
   it("does not create a reward with an empty name or invalid cost", async () => {
-    const user = await renderPage();
-
-    await user.click(screen.getByRole("button", { name: "Add reward" }));
+    searchParams.current = new URLSearchParams("panel=add");
+    const user = userEvent.setup();
+    render(<RewardsPage />);
+    await screen.findByText("Free coffee");
 
     const dialog = screen.getByRole("dialog");
 
