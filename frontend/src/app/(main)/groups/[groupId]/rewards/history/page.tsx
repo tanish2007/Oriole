@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useGroup, useNotify, useRefreshTick } from "@/components/app-shell";
 import { CURRENT_USER, listMembers, type Member } from "@/lib/chores";
-import { getRewardHistory} from "@/lib/api/gen/rewards";
+import { getRewardHistory } from "@/lib/rewards";
 import { householdPath } from "@/lib/session";
 import { HistoryResponse } from "@/lib/api/gen/schemas";
 
@@ -38,7 +38,7 @@ export default function RewardHistoryPage() {
         setLoadError(null);
         setMembers(nextMembers);
         // Reward history is empty until the backend tracking endpoint is connected
-        getRewardHistory({group_id: group.id})
+        getRewardHistory(group.id)
           .then((history) => {
             setHistory(history);
           })

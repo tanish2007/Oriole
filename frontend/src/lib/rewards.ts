@@ -62,3 +62,9 @@ export async function redeemReward(_groupId: number, rewardId: number): Promise<
   const response = await rewards.redeemReward(rewardId);
   return toMember(response);
 }
+
+export async function getRewardHistory(groupId: number)
+{
+  const response = await rewards.getRewardHistory({group_id: groupId});
+  return response;
+}
