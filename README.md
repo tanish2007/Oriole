@@ -77,20 +77,17 @@ create table if not exists groups (
   name              text not null,
   owner_id          bigint not null references users(id),
   max_chore_points  integer default 100,
-  invite_code       text unique not null,
-  created_at        timestamptz not null default now()
+  invite_code       text unique not null
 );
 
 create table if not exists group_members (
-  id            bigint generated always as identity primary key,
   group_id      bigint not null references groups(id) on delete cascade,
   user_id       bigint not null references users(id) on delete cascade,
   role          text not null default 'member' check (role in ('owner', 'member')),
   points        integer not null default 0,
   week_points   integer not null default 0,
   month_points  integer not null default 0,
-  joined_at     timestamptz not null default now(),
-  unique (group_id, user_id)
+  primary key (group_id, user_id)
 );
 
 create table if not exists chores (
