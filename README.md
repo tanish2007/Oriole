@@ -28,71 +28,40 @@ prototype/  Early HTML prototype
 
 ## Running locally
 
-You need **Python 3.10+**, **Node.js 20.9+**, and a free **[Supabase](https://supabase.com)** project.
+You need **Python 3.10+** and **Node.js 20.9+**. On Windows, use Git Bash or WSL.
 
-### 1. Set up Supabase
+1. Copy the two example env files:
 
-1. In the Supabase **SQL Editor**, run the SQL in [Database setup](#database-setup).
+   ```bash
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env.local
+   ```
+
+2. Fill in the Supabase URL and keys. Ask a teammate for the team project's keys, or [use your own Supabase project](#using-your-own-supabase-project).
+
+3. Start the app:
+
+   ```bash
+   ./start.sh
+   ```
+
+   The first run installs dependencies, which takes a few minutes. After that it starts right away.
+
+Open **http://localhost:3000** and sign in with Google. The API runs at `http://localhost:8000` (docs at `/docs`). Press **Ctrl+C** to stop both servers.
+
+> `SUPABASE_KEY` in `backend/.env` is the secret service_role key. Never put it in the frontend or commit it to git. Both env files are already in `.gitignore`.
+
+## Using your own Supabase project
+
+Skip this if you're using the team's project.
+
+1. Create a project at [supabase.com](https://supabase.com) and run the SQL below in its **SQL Editor**.
 2. Turn on Google sign-in:
    - In Google Cloud Console, create an OAuth client ID (Web application). Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
    - In Supabase, go to **Authentication → Sign In / Providers → Google**, turn it on, and paste in the client ID and secret.
-3. In Supabase **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
-4. From **Project Settings → API**, copy the project URL, the **anon** key, and the **service_role** key.
+3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
+4. From **Project Settings → API**, copy the project URL, the **anon** key (for `frontend/.env.local`), and the **service_role** key (for `backend/.env`).
 
-### 2. Start the backend
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-Create `backend/.env`:
-
-```env
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_KEY=<service_role key>
-```
-
-Start the server:
-
-```bash
-uvicorn main:app --reload --env-file .env
-```
-
-The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
-
-### 3. Start the frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-```
-
-Create `frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_KEY=<anon key>
-```
-
-Start the app:
-
-```bash
-npm run dev
-```
-
-Open **http://localhost:3000**, sign in with Google, and create or join a household.
-
-> Keep the service_role key only in `backend/.env`. Never put it in the frontend or commit it to git.
-
-## Database setup
-
-Run this once in the Supabase SQL Editor:
 
 ```sql
 create table if not exists users (
@@ -155,16 +124,11 @@ create table if not exists rewards (
 
 The backend tests use an in-memory database, so they don't need Supabase.
 
-From the repo root:
+Run `./start.sh` once first so dependencies are installed, then from the repo root:
 
 ```bash
-# Backend (with the virtual environment active)
-cd backend
-pytest
-
-# Frontend
-cd ../frontend
-npx vitest run
+(cd backend && .venv/bin/pytest)
+(cd frontend && npx vitest run)
 ```
 
 ## Team
