@@ -28,40 +28,133 @@ prototype/  Early HTML prototype
 
 ## Running locally
 
-You need **Python 3.10+** and **Node.js 20.9+**. On Windows, use Git Bash or WSL.
+### 1. Install what you need
 
-1. Copy the two example env files:
+- **Python 3.10 or newer** (check with `python --version`)
+- **Node.js 20.9 or newer** (check with `node --version`)
+- **Git Bash.** It comes with [Git for Windows](https://git-scm.com). On Mac and Linux, the normal terminal works.
+
+### 2. Get the Supabase URL and keys
+
+The app stores data in Supabase and uses it for Google sign-in. You need three values: the **project URL**, a **publishable key** and a **secret key**.
+
+- **Using the team's project:** ask a teammate for the three values, then go to step 3. You can skip the Google and Supabase setup below.
+- **Using your own project:** do [Set up your own Supabase project](given below on how to do it)(#set-up-your-own-supabase-project) first, then come back here.
+
+### 3. Create the two env files
+
+From the repo root, copy the examples:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+```
+
+Open each new file and replace the placeholders. Keep the variable names exactly as written.
+
+**`backend/.env`**
+
+```
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_KEY=<your secret key>
+```
+
+**`frontend/.env.local`**
+
+```
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_KEY=<your publishable key>
+```
+
+- Both files use the **same project URL**.
+- The backend gets the **secret** key. The frontend gets the **publishable** key. Do not mix them up. The frontend runs in the browser, so anything in it is public.
+- Never commit these files. Both are already in `.gitignore`.
+
+### 4. Start the app
+
+`start.sh` is a Bash script, so it **must run in Git Bash**. It does not work in PowerShell or Command Prompt.
+
+1. In VS Code, open the terminal panel. Click the **down arrow next to the +** and choose **Git Bash**. The prompt should no longer start with `PS`.
+2. Go to the repo folder (skip this if the terminal is already there). Use your own path:
 
    ```bash
-   cp backend/.env.example backend/.env
-   cp frontend/.env.example frontend/.env.local
+   cd "/c/Users/<you>/path/to/Oriole"
    ```
 
-2. Fill in the Supabase URL and keys. Ask a teammate for the team project's keys, or [use your own Supabase project](#using-your-own-supabase-project).
-
-3. Start the app:
+3. Run:
 
    ```bash
    ./start.sh
    ```
 
-   The first run installs dependencies, which takes a few minutes. After that it starts right away.
+The first run installs the dependencies, which takes a few minutes. After that it starts right away.
 
-Open **http://localhost:3000** and sign in with Google. The API runs at `http://localhost:8000` (docs at `/docs`). Press **Ctrl+C** to stop both servers.
+### 5. Use the app
 
-> `SUPABASE_KEY` in `backend/.env` is the secret service_role key. Never put it in the frontend or commit it to git. Both env files are already in `.gitignore`.
+Open **http://localhost:3000** and click **Sign in with Google**. The API runs at `http://localhost:8000`, and its docs are at `http://localhost:8000/docs`. Press **Ctrl+C** in the terminal to stop both servers.
 
-## Using your own Supabase project
+If you change an env file, stop the app and run `./start.sh` again. Next.js only reads `.env.local` at startup.
 
-Skip this if you're using the team's project.
+### Common problems
 
-1. Create a project at [supabase.com](https://supabase.com) and run the SQL below in its **SQL Editor**.
-2. Turn on Google sign-in:
-   - In Google Cloud Console, create an OAuth client ID (Web application). Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
-   - In Supabase, go to **Authentication → Sign In / Providers → Google**, turn it on, and paste in the client ID and secret.
-3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
-4. From **Project Settings → API**, copy the project URL, the **anon** key (for `frontend/.env.local`), and the **service_role** key (for `backend/.env`).
+| What you see | Fix |
+|---|---|
+| Nothing happens when you run `./start.sh` | You are in PowerShell. Switch the terminal to Git Bash. |
+| "Sign-in is not set up" on the login page | The frontend env file is missing a value or a variable name is wrong. Check it against the example, then restart. |
+| "Failed to fetch" on a page | The backend crashed or has a wrong key. Look at the backend output in the terminal. |
+| "Invalid API key" | The wrong key is in the wrong file, or the key was copied incompletely. |
+| Google says "redirect_uri_mismatch" | The redirect URI in Google Cloud does not match `https://<project-ref>.supabase.co/auth/v1/callback` exactly. |
 
+## Set up your own Supabase project
+
+Skip this if you're using the team's project. It has three parts: Supabase, Google, then the keys.
+
+### A. Create the Supabase project and tables
+
+1. Go to [supabase.com](https://supabase.com), sign in and click **New project**. Pick a name and a database password, then wait for it to finish.
+2. Open **SQL Editor**, paste in the SQL at the bottom of this section and click **Run without rls**.
+
+3. Note your **project ref**. It is the first part of your project URL: `https://<project-ref>.supabase.co`.
+
+### B. Create the Google OAuth client
+
+Google sign-in needs an OAuth client ID. This is done in [Google Cloud Console](https://console.cloud.google.com).
+
+1. **Create a project.** Click the project name at the top of the page, then **New Project**. Name it `ChoreShare` and click **Create**. Make sure it is selected in the same dropdown.
+2. **Set up the consent screen.** Open the menu (☰), then **APIs & Services**, then **OAuth consent screen** (it may be called **Google Auth Platform**). Click **Get started** and fill in:
+   - **App name:** ChoreShare
+   - **User support email:** your email
+   - **Audience:** **External**, so anyone with a Google account can sign in
+   - **Contact email:** your email
+
+   Accept the terms and click **Create**.
+3. **Create the client ID.** Go to **Clients** (or **Credentials**), click **Create client** (or **Create credentials**, then **OAuth client ID**), and fill in:
+   - **Application type:** Web application
+   - **Name:** ChoreShare Web
+   - **Authorized redirect URIs:** click **Add URI** and paste `https://<project-ref>.supabase.co/auth/v1/callback`. Use your own project ref.
+   - Leave **Authorized JavaScript origins** empty.
+4. Click **Create**. A box shows your **Client ID** and **Client secret**. Copy both and keep them somewhere safe.
+
+### C. Turn on Google in Supabase
+
+1. In Supabase, go to **Authentication**, then **Sign In / Providers**, then **Google**.
+2. Turn **Enable Sign in with Google** on.
+3. Paste the **Client ID** and **Client secret** from Google. Click **Save**.
+4. Go to **Authentication**, then **URL Configuration**:
+   - **Site URL:** `http://localhost:3000`
+   - **Redirect URLs:** click **Add URL**, enter `http://localhost:3000/auth/callback` and save.
+
+### D. Copy the keys
+
+1. In Supabase, go to **Project Settings**, then **API Keys** (older projects: **API**).
+2. Copy the **Project URL**. It goes in both env files.
+3. Copy the **Publishable key** (older projects call it the **anon** key). It goes in `frontend/.env.local` as `NEXT_PUBLIC_SUPABASE_KEY`.
+4. Copy the **Secret key** (older projects call it the **service_role** key). It goes in `backend/.env` as `SUPABASE_KEY`. Click **Reveal** to see it. Never share it or commit it.
+
+Then go back to [step 3 of Running locally](#3-create-the-two-env-files).
+
+### SQL for the tables
 
 ```sql
 create table if not exists users (
