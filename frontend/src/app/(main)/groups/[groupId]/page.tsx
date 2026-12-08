@@ -29,6 +29,7 @@ import {
 import { getLeaderboard, type LeaderboardEntry } from "@/lib/leaderboard";
 import { type Reward, listRewards, redeemReward } from "@/lib/rewards";
 import { householdPath } from "@/lib/session";
+import { playChoreComplete, primeSound } from "@/lib/sound";
 
 const FILTERS = ["All", "Available", "Mine", "Done"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -433,9 +434,11 @@ export default function ChoresPage() {
 
   const complete = async (id: number) => {
     if (pending) return;
+    primeSound();
     setPending(true);
     try {
       const { chore, points } = await completeChore(id);
+      playChoreComplete();
       setChores((current) =>
         current.map((item) => (item.id === chore.id ? chore : item)),
       );
