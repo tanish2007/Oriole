@@ -432,7 +432,7 @@ export default function RewardsPage() {
 
       {panelRemove && (
         <RemoveRewardModal
-          rewards={rewards}
+          rewards={rewards.filter((reward) => reward.createdBy === CURRENT_USER.id)}
           pending={pending}
           confirmId={confirmId}
           setConfirmId={setConfirmId}
