@@ -149,15 +149,15 @@ function RemoveChoreModal({
           Remove chore
         </h2>
         <p className="-mt-2 text-base text-[#6b6590]">
-          You can remove chores you added.
+          You can remove any uncompleted chores you&apos;ve created.
         </p>
         {chores.length === 0 ? (
           <p className="text-base text-[#6b6590]">
-            You haven&apos;t added any chores yet.
+            You don&apos;t have any uncompleted chores.
           </p>
         ) : (
           <ul className="flex flex-col gap-2 overflow-y-auto">
-            {chores.map((chore) => {
+            {chores.filter(chore => chore.assigneeId === CURRENT_USER.id && chore.status != "completed").map((chore) => {
               const confirming = confirmId === chore.id;
               const name = assigneeName(chore.assigneeId, members);
               return (
