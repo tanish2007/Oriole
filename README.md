@@ -1,160 +1,111 @@
-# ChoreShare (Team Oriole)
+# ChoreShare
 
-ChoreShare is a web app for households that share chores. Members post chores worth points, claim and complete them to earn points, and spend those points on rewards. A leaderboard shows who earned the most this week and this month.
+ChoreShare is a web app for households that share chores. Members post chores worth points, claim and complete them to earn points, and spend those points on rewards. A leaderboard ranks who earned the most this week and this month.
 
-Built for CS 320 by Team Oriole.
+**Who this is for:** course staff and classmates assessing the project by installing and using it on their own machine.
 
-## Features
+**What you need before you start**
 
-- **Google sign-in.** Your account is created the first time you sign in.
-- **Households.** Create one and share its 6-character invite code, or join one with a code. The owner can remove members, and any other member can leave.
-- **Chores.** Each chore goes from *Available* to *In progress* (claimed) to *Completed*. Completing one earns its points, up to 100 per chore. Only the person who created a chore can remove it.
-- **Rewards.** Personal or group rewards cost points. Redeemed rewards appear in Reward History.
-- **Calendar and leaderboard.** See chores by due date and rank members by points earned this week or this month.
+- About **20-40 minutes** the first time (Supabase + Google take most of that)
+- A free [Supabase](https://supabase.com) account and a free [Google Cloud](https://console.cloud.google.com) project
+- Your own Google account to sign in
 
-## Tech stack
+There is no guest mode. The UI only works after **Sign in with Google**, which requires your own Supabase project and Google OAuth client.
 
-- **Frontend:** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui
-- **Backend:** Python, FastAPI
-- **Database and auth:** Supabase (Postgres and Google sign-in)
+**Stack:** Next.js frontend, FastAPI backend, Supabase (Postgres + Google auth).
 
-## Project structure
+## Quick path
 
-```
-backend/    FastAPI app (main.py, routers for auth, groups, chores, rewards) and pytest tests
-frontend/   Next.js app (src/app for pages, src/lib for API calls) and Vitest tests
-prototype/  Early HTML prototype
-```
+1. Install Python 3.10+, Node.js 20.9+, and Git (see [Prerequisites](#prerequisites)).
+2. Clone the repo and `cd Oriole`.
+3. Create a Supabase project, run the [SQL](#a-create-the-project-and-tables), set up Google OAuth, enable Google in Supabase.
+4. Copy the example env files and paste your real keys.
+5. Run `chmod +x start.sh` once, then `./start.sh`.
+6. Open [http://localhost:3000](http://localhost:3000), sign in, create a group, add a chore.
+7. (Optional) Run the tests.
 
-## Running locally
+---
 
-### 1. Install what you need
+## Prerequisites
 
-- **Python 3.10 or newer** (check with `python --version`)
-- **Node.js 20.9 or newer** (check with `node --version`)
-- **Git Bash.** It comes with [Git for Windows](https://git-scm.com). On Mac and Linux, the normal terminal works.
+You need a terminal, Python, and Node.js. If you already have them, skip ahead after the version checks.
 
-### 2. Get the Supabase URL and keys
+### Terminal
 
-The app stores data in Supabase and uses it for Google sign-in. You need three values: the **project URL**, a **publishable key** and a **secret key**.
+- **macOS:** open **Terminal** (Spotlight → “Terminal”).
+- **Linux:** open your usual terminal app.
+- **Windows:** install [Git for Windows](https://git-scm.com/downloads), then open **Git Bash** (not PowerShell or Command Prompt). `./start.sh` needs Bash.
 
-- **Using the team's project:** ask a teammate for the three values, then go to step 3. You can skip the Google and Supabase setup below.
-- **Using your own project:** do [Set up your own Supabase project](given below on how to do it)(#set-up-your-own-supabase-project) first, then come back here.
+### Python 3.10 or newer
 
-### 3. Create the two env files
+1. Check what you have:
 
-From the repo root, copy the examples:
+   ```bash
+   python3 --version
+   ```
+
+   You want something like `Python 3.10.x` or higher. If the command is not found, or the version is below 3.10, install Python.
+
+2. Install if needed:
+   - **macOS / Windows:** download the latest installer from [python.org/downloads](https://www.python.org/downloads/). On Windows, check **Add python.exe to PATH** during setup, then open a **new** terminal.
+   - **Linux (Debian/Ubuntu):**  
+     `sudo apt update && sudo apt install -y python3 python3-venv python3-pip`
+   - **Linux (Fedora):**  
+     `sudo dnf install -y python3 python3-pip`
+
+3. Confirm again with `python3 --version`.
+
+### Node.js 20.9 or newer
+
+npm ships with Node; you do not install it separately.
+
+1. Check what you have:
+
+   ```bash
+   node --version
+   npm --version
+   ```
+
+   You want Node `v20.9.0` or higher (for example `v20.19.0` or `v22.x`).
+
+2. Install if needed: follow the **LTS** download for your OS at [nodejs.org](https://nodejs.org/) (Node 20.x or any newer LTS is fine). Run the installer (or follow the Linux install steps on that page), then open a **new** terminal.
+
+3. Confirm again with `node --version` and `npm --version`.
+
+### Git
+
+If `git --version` fails:
+
+- **macOS:** `xcode-select --install`, or install from [git-scm.com](https://git-scm.com/downloads)
+- **Windows:** included with [Git for Windows](https://git-scm.com/downloads) (same install as Git Bash)
+- **Linux (Debian/Ubuntu):** `sudo apt install -y git`
+
+---
+
+## 1. Get the code
 
 ```bash
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env.local
+git clone https://github.com/tanish2007/Oriole.git
+cd Oriole
 ```
 
-Open each new file and replace the placeholders. Keep the variable names exactly as written.
+Or download the ZIP from [github.com/tanish2007/Oriole](https://github.com/tanish2007/Oriole), unzip it, and `cd` into the folder.
 
-**`backend/.env`**
+You should be in the repo root — the folder that contains `backend/`, `frontend/`, and `start.sh`. Check with:
 
-```
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_KEY=<your secret key>
-```
-
-**`frontend/.env.local`**
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_KEY=<your publishable key>
+```bash
+ls
 ```
 
-- Both files use the **same project URL**.
-- The backend gets the **secret** key. The frontend gets the **publishable** key. Do not mix them up. The frontend runs in the browser, so anything in it is public.
-- Never commit these files. Both are already in `.gitignore`.
+---
 
-### 4. Start the app
+## 2. Set up Supabase and Google sign-in
 
-`start.sh` is a Bash script, so it **must run in Git Bash**. It does not work in PowerShell or Command Prompt.
+### A. Create the project and tables
 
-1. In VS Code, open the terminal panel. Click the **down arrow next to the +** and choose **Git Bash**. The prompt should no longer start with `PS`.
-2. Go to the repo folder (skip this if the terminal is already there). Use your own path:
-
-   ```bash
-   cd "/c/Users/<you>/path/to/Oriole"
-   ```
-
-3. Run:
-
-   ```bash
-   ./start.sh
-   ```
-
-The first run installs the dependencies, which takes a few minutes. After that it starts right away.
-
-### 5. Use the app
-
-Open **http://localhost:3000** and click **Sign in with Google**. The API runs at `http://localhost:8000`, and its docs are at `http://localhost:8000/docs`. Press **Ctrl+C** in the terminal to stop both servers.
-
-If you change an env file, stop the app and run `./start.sh` again. Next.js only reads `.env.local` at startup.
-
-### Common problems
-
-| What you see | Fix |
-|---|---|
-| Nothing happens when you run `./start.sh` | You are in PowerShell. Switch the terminal to Git Bash. |
-| "Sign-in is not set up" on the login page | The frontend env file is missing a value or a variable name is wrong. Check it against the example, then restart. |
-| "Failed to fetch" on a page | The backend crashed or has a wrong key. Look at the backend output in the terminal. |
-| "Invalid API key" | The wrong key is in the wrong file, or the key was copied incompletely. |
-| Google says "redirect_uri_mismatch" | The redirect URI in Google Cloud does not match `https://<project-ref>.supabase.co/auth/v1/callback` exactly. |
-
-## Set up your own Supabase project
-
-Skip this if you're using the team's project. It has three parts: Supabase, Google, then the keys.
-
-### A. Create the Supabase project and tables
-
-1. Go to [supabase.com](https://supabase.com), sign in and click **New project**. Pick a name and a database password, then wait for it to finish.
-2. Open **SQL Editor**, paste in the SQL at the bottom of this section and click **Run without rls**.
-
-3. Note your **project ref**. It is the first part of your project URL: `https://<project-ref>.supabase.co`.
-
-### B. Create the Google OAuth client
-
-Google sign-in needs an OAuth client ID. This is done in [Google Cloud Console](https://console.cloud.google.com).
-
-1. **Create a project.** Click the project name at the top of the page, then **New Project**. Name it `ChoreShare` and click **Create**. Make sure it is selected in the same dropdown.
-2. **Set up the consent screen.** Open the menu (☰), then **APIs & Services**, then **OAuth consent screen** (it may be called **Google Auth Platform**). Click **Get started** and fill in:
-   - **App name:** ChoreShare
-   - **User support email:** your email
-   - **Audience:** **External**, so anyone with a Google account can sign in
-   - **Contact email:** your email
-
-   Accept the terms and click **Create**.
-3. **Create the client ID.** Go to **Clients** (or **Credentials**), click **Create client** (or **Create credentials**, then **OAuth client ID**), and fill in:
-   - **Application type:** Web application
-   - **Name:** ChoreShare Web
-   - **Authorized redirect URIs:** click **Add URI** and paste `https://<project-ref>.supabase.co/auth/v1/callback`. Use your own project ref.
-   - Leave **Authorized JavaScript origins** empty.
-4. Click **Create**. A box shows your **Client ID** and **Client secret**. Copy both and keep them somewhere safe.
-
-### C. Turn on Google in Supabase
-
-1. In Supabase, go to **Authentication**, then **Sign In / Providers**, then **Google**.
-2. Turn **Enable Sign in with Google** on.
-3. Paste the **Client ID** and **Client secret** from Google. Click **Save**.
-4. Go to **Authentication**, then **URL Configuration**:
-   - **Site URL:** `http://localhost:3000`
-   - **Redirect URLs:** click **Add URL**, enter `http://localhost:3000/auth/callback` and save.
-
-### D. Copy the keys
-
-1. In Supabase, go to **Project Settings**, then **API Keys** (older projects: **API**).
-2. Copy the **Project URL**. It goes in both env files.
-3. Copy the **Publishable key** (older projects call it the **anon** key). It goes in `frontend/.env.local` as `NEXT_PUBLIC_SUPABASE_KEY`.
-4. Copy the **Secret key** (older projects call it the **service_role** key). It goes in `backend/.env` as `SUPABASE_KEY`. Click **Reveal** to see it. Never share it or commit it.
-
-Then go back to [step 3 of Running locally](#3-create-the-two-env-files).
-
-### SQL for the tables
+1. Go to [supabase.com](https://supabase.com), sign in, and create a **New project**. Choose a name and database password, then wait until it is ready.
+2. Open **SQL Editor**, paste **all** of the SQL below, and click **Run**. You should see success (no errors).
+3. Note your **project ref** — the subdomain in `https://<project-ref>.supabase.co`.
 
 ```sql
 create table if not exists users (
@@ -210,18 +161,168 @@ create table if not exists rewards (
 );
 ```
 
-## Running tests
+### B. Create a Google OAuth client
 
-The backend tests use an in-memory database, so they don't need Supabase.
+1. Open [Google Cloud Console](https://console.cloud.google.com). Create a project (or select one) and name it something like `ChoreShare`.
+2. Open **APIs & Services** → **OAuth consent screen** (sometimes under **Google Auth Platform**). Configure:
+   - **App name:** ChoreShare
+   - **User support email** and **Contact email:** your email
+   - **Audience:** **External**
+3. If the app stays in **Testing** mode (the default), open **Audience** (or **Test users**) and **add the Google account(s)** you will use to sign in. Otherwise Google shows an “access blocked” / “app has not completed verification” screen.
+4. Go to **Clients** (or **Credentials**) → **Create client** / **OAuth client ID**:
+   - **Application type:** Web application
+   - **Name:** ChoreShare Web
+   - **Authorized redirect URIs:** add exactly  
+     `https://<project-ref>.supabase.co/auth/v1/callback`  
+     (use your project ref; leave Authorized JavaScript origins empty)
+5. Create the client and copy the **Client ID** and **Client secret**.
 
-Run `./start.sh` once first so dependencies are installed, then from the repo root:
+### C. Enable Google in Supabase
+
+1. In Supabase: **Authentication** → **Sign In / Providers** → **Google**. Enable it and paste the Client ID and Client secret. Save.
+2. **Authentication** → **URL Configuration**:
+   - **Site URL:** `http://localhost:3000`
+   - **Redirect URLs:** add `http://localhost:3000/auth/callback`
+
+### D. Copy the API keys
+
+1. Supabase → **Project Settings** → **API Keys** (older UI: **API**).
+2. Copy the **Project URL** (used in both env files).
+3. Copy the **Publishable** key (older name: **anon**) — for the frontend.
+4. Copy the **Secret** key (older name: **service_role**) — for the backend. Click **Reveal** to see it. Do not commit or share it.
+
+---
+
+## 3. Create the env files
+
+From the repo root, copy the examples:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+```
+
+On Windows, if you are not in Git Bash, you can instead copy each `.env.example` file in File Explorer and rename the copies to `.env` (backend) and `.env.local` (frontend).
+
+Open both new files in any text editor (VS Code, TextEdit, Notepad, nano, etc.). Replace every placeholder with your real values, then **save**.
+
+**`backend/.env`** (example shape — use your own URL and secret key):
+
+```
+SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.your-secret-key-here
+```
+
+**`frontend/.env.local`:**
+
+```
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+NEXT_PUBLIC_SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.your-publishable-key-here
+```
+
+Rules that matter:
+
+- Both files use the **same** project URL.
+- Backend gets the **secret** key; frontend gets the **publishable** key. Do not mix them up.
+- Leaving text like `<project-ref>` or `<your secret key>` will break the app.
+- Do not commit these files (they are ignored under `backend/` and `frontend/`).
+
+---
+
+## 4. Run the app
+
+### Option A — one command (recommended)
+
+From the repo root, make the script executable once, then start:
+
+```bash
+chmod +x start.sh
+./start.sh
+```
+
+The first run creates a Python virtualenv, installs backend and frontend dependencies (a few minutes), then starts both servers. Later runs start much faster. Press **Ctrl+C** in that terminal to stop everything.
+
+On Windows, run this from **Git Bash**, not PowerShell or Command Prompt.
+
+**How you know it worked**
+
+- The terminal prints that the backend is on `http://localhost:8000` and the frontend is starting.
+- Backend is ready when you can open [http://localhost:8000/docs](http://localhost:8000/docs).
+- Frontend is ready when [http://localhost:3000](http://localhost:3000) loads (Next.js often prints `Ready` in the terminal).
+
+If port **3000** or **8000** is already in use, stop the other program using that port, or close the old ChoreShare terminal and try again.
+
+### Option B — two terminals (macOS / Linux)
+
+Use this if `./start.sh` fails or you want to see backend and frontend logs separately.
+
+**Terminal 1 — backend**
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --env-file .env
+```
+
+**Terminal 2 — frontend**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+If you change an env file, stop the servers and start them again. Next.js only reads `.env.local` at startup.
+
+---
+
+## 5. Try the app (smoke-test)
+
+1. Open [http://localhost:3000](http://localhost:3000) and click **Sign in with Google**. Finish Google’s prompts. You should land back in the app (via `/auth/callback`) signed in as yourself.
+2. On **Your households**, choose **Create group**, give it a name, then open the group. (Or **Join group** with a 6-character invite code from someone else.)
+3. On the household home / chores view, use **Add chore**, then **Claim** and **Complete** on that chore.
+4. Optionally open **Rewards** → **Add reward**, and check **Leaderboard**.
+
+**Optional multi-user check:** copy the household invite code from **Members** (or the create-group success screen), open an incognito window, sign in with a second Google account that you added as a Google test user, and **Join group** with that code.
+
+---
+
+## 6. Run the tests
+
+Install dependencies once first (`./start.sh` or the manual steps above). Backend tests use an in-memory database and do **not** need Supabase or Google.
+
+From the repo root:
 
 ```bash
 (cd backend && .venv/bin/pytest)
-(cd frontend && npx vitest run)
+(cd frontend && npm test -- --run)
 ```
 
-## Team
+On Windows (Git Bash), if the backend command fails, try:
 
-- **Frontend:** Shambhavi Upadhyay, Jennifer Ye, Will Hammond
-- **Backend and database:** Aviral Poddar, Nathan Cardin, Tanish Gupta, Nathan Lam
+```bash
+(cd backend && .venv/Scripts/pytest)
+```
+
+You should see pytest and Vitest finish with passing results (no failed tests).
+
+---
+
+## Troubleshooting
+
+| What you see | Fix |
+|---|---|
+| `python3: command not found` / venv fails | Install Python 3.10+ and use `python3`, not `python`. |
+| `Permission denied` for `./start.sh` | Run `chmod +x start.sh`, then try again. |
+| Nothing useful when running `./start.sh` on Windows | Use Git Bash, not PowerShell or CMD. |
+| Port already in use | Stop whatever is on 3000/8000, or close an old ChoreShare process, then restart. |
+| "Sign-in is not set up" on the login page | `frontend/.env.local` is missing values or has wrong variable names. Fix, save, and restart. |
+| 503 / "Sign-in needs a configured Supabase project" | `backend/.env` is missing real `SUPABASE_URL` / `SUPABASE_KEY`. Placeholders do not count. |
+| Google “access blocked” / app not verified | Add your Google account as a **Test user** on the OAuth consent screen (Testing mode). |
+| "Failed to fetch" in the UI | Backend is down or misconfigured. Check the backend terminal output. |
+| "Invalid API key" | Secret vs publishable key swapped, or a key was copied incompletely. |
+| Google `redirect_uri_mismatch` | Google redirect URI must match `https://<project-ref>.supabase.co/auth/v1/callback` exactly. |
+| Tables/columns missing after an older setup | For a **brand-new** project, re-run the full SQL in step 2A. Only if you already had an older ChoreShare database, run [`backend/schema.sql`](backend/schema.sql) (it adds missing columns). |
