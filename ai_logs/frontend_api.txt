@@ -1,0 +1,61 @@
+# Frontend API Client and Endpoint Fixes
+
+## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
+Helped create frontend api and its api calls. Basically just helping with wriring.
+
+
+## Resource Usage
+
+Tool and Model(s) Used: Antigravity
+
+Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): ~$0.10 (estimated)
+
+## Chat Log
+
+> Deployed frontend is still calling 127.0.0.1:8000 even with NEXT_PUBLIC_API_URL set
+
+Checked `frontend/orval.config.ts`, the generated clients under `frontend/src/lib/api/gen/`, and `frontend/src/lib/api/fetch.ts`:
+- `frontend/orval.config.ts` had `baseUrl: "http://127.0.0.1:8000"` in `output`, which baked `http://127.0.0.1:8000` directly into every generated `get*Url` helper in `frontend/src/lib/api/gen/` (e.g., `getListGroupsUrl`).
+- `apiFetch` in `frontend/src/lib/api/fetch.ts` passed `url` straight to `fetch(url, ...)` without reading `NEXT_PUBLIC_API_URL`.
+
+Removed `baseUrl` from `output` in `frontend/orval.config.ts` (leaving `input.target` on `process.env.ORVAL_API_URL ?? "http://127.0.0.1:8000/openapi.json"` for local codegen) and updated `frontend/src/lib/api/fetch.ts` to read `NEXT_PUBLIC_API_URL`, strip any trailing slash, and prepend `API_URL` in `apiFetch`:
+
+```ts
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+...
+const res = await fetch(`${API_URL}${url}`, { ...options, headers });
+```
+
+Ran `npm run typegen` in `frontend/` so the generated `get*Url` functions in `frontend/src/lib/api/gen/` emit relative paths like `/groups` instead of hardcoded localhost URLs.
+
+Also checked `backend/main.py` and updated `CORSMiddleware` so deployed origins work cleanly—replaced the hardcoded `allow_origins=["http://localhost:3000"]` and `allow_origin_regex` with a comma-separated `FRONTEND_URLS` env var:
+
+```python
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("FRONTEND_URLS", "http://localhost:3000").split(","),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+```
+
+> Wire frontend wrappers for listMembers with role, removeMember, and leaveGroup in groups.ts and map.ts
+
+Checked `frontend/src/lib/api/gen/groups.ts`, `frontend/src/lib/types.ts`, `frontend/src/lib/map.ts`, `frontend/src/lib/groups.ts`, and `frontend/src/lib/chores.ts`. `frontend/src/lib/api/gen/groups.ts` already generates `listMembers(groupId)` returning `GroupMemberResponse[]` (`id`, `name`, `points`, `role`), `removeMember(groupId, memberId)` (`DELETE /groups/${groupId}/members/${memberId}`), and `leaveGroup(groupId)` (`POST /groups/${groupId}/leave`).
+
+Kept `listMembers` in `frontend/src/lib/chores.ts` unchanged—it returns `Member[]` mapped with `toMember` for chore views and doesn't need `role`, while pages stay behind the `frontend/src/lib/*.ts` wrappers instead of calling `@/lib/api/gen/*` or `apiFetch` directly.
+
+Made the following updates:
+- `frontend/src/lib/types.ts`: Added `HouseholdMember` as `Member & { role: GroupRole }`.
+- `frontend/src/lib/map.ts`: Added `toHouseholdMember`, reusing `toMember` (so the unnamed-current-user fallback stays in one place) and narrowing `role` to `"owner" | "member"`:
+
+```ts
+export function toHouseholdMember(row: ApiMember & { role: string }): HouseholdMember {
+  return { ...toMember(row), role: row.role === "owner" ? "owner" : "member" };
+}
+```
+
+- `frontend/src/lib/groups.ts`: Re-exported `HouseholdMember` and added `listHouseholdMembers(groupId)` (mapping `groups.listMembers(groupId)` with `toHouseholdMember`), `removeMember(groupId, memberId)`, and `leaveGroup(groupId)` wrapping `@/lib/api/gen/groups`.
+
+Note that `ApiChore` and `ApiReward` in `frontend/src/lib/map.ts` don't map `created_by` yet if creator-only delete checks also need that field on the frontend.

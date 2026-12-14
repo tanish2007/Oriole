@@ -1,0 +1,33 @@
+# UI Cleanup and Bug Fixes
+
+## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
+Fixed a lot of UI bugs including not fitting on the page, random scroll bars, and cutoff text (as well as making the overall app look nicer)
+
+
+## Resource Usage
+
+Tool and Model(s) Used: Antigravity
+
+Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): ~$0.35 (estimated)
+
+## Chat Log
+
+> Fix chore table horizontal overflow, overscroll flash, and modals closing while typing
+
+In `frontend/src/app/globals.css`, `html` had `font-size: 112.5%` with no background color or overscroll setting, so everything scaled up slightly and rubber-band scrolling exposed the default white canvas behind the gradient. In `frontend/src/components/app-shell.tsx`, `<main>` had `flex-1` without `min-w-0`, allowing wide inner tables to push past the viewport instead of shrinking. I updated `globals.css` to set `font-size: 101.25%`, `overscroll-behavior: none`, and `background-color: #ebe0ea` on `html` with `background-color: transparent` on `body`, and added `min-w-0` to `<main>` in `app-shell.tsx`.
+
+In `frontend/src/app/(main)/groups/[groupId]/page.tsx`, I marked the `"Chore tracking"` `<section>` as a Tailwind `@container` and split the layout into a stacked card list (`@3xl:hidden`) for narrow containers and the `<table>` (`hidden overflow-x-auto @3xl:block`) for wider ones, sharing a `choreActions(c)` helper for the `Claim` / `Complete` / `Claimed` / `Done` and `Remove` / `Confirm?` buttons. I also added `flex-wrap` to the header badge row, made the filter `tablist` full-width on small screens (`w-full ... sm:w-auto`), and updated the `Remove` and `Confirm?` buttons in `choreActions` and `RemoveChoreModal` from white-bordered styling to solid `bg-[#b3402f]` with white text and `hover:bg-[#9a3627]`.
+
+For the modals closing while highlighting or typing, the backdrop `div` in `RemoveChoreModal` and `ChoreModal` (`groups/[groupId]/page.tsx`), `RewardModal` (`frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx`), and `Modal` (`frontend/src/app/(main)/groups/page.tsx`) all had `onClick={onClose}` paired with `event.stopPropagation()` on the inner dialog or `<form>`. When a text-selection drag started inside an input and released over the backdrop, the `click` event still fired on the outer `div` and dismissed the modal. I removed `onClick={onClose}` from the backdrop `div` and `stopPropagation()` from the inner dialog across all four modals; `Escape` and the `Cancel` / `Close` buttons still close them.
+
+> Clean up the sidebar group switcher and remove duplicate Add buttons on the pages
+
+In `frontend/src/components/app-shell.tsx`, I replaced `<select id="group-switcher">` in `SignedInShell` with a static `Current Group:` block displaying `groups.find((group) => group.id === navGroupId)?.name ?? "Unknown group"` with `truncate`. I added `{ label: "Switch groups" }` to the `Groups` `sub` array in `buildNav` along with `switchGroupsOpen` state in `SignedInShell` to toggle a nested list of `groups`. Clicking a group calls `switchGroup(group.id)` and collapses `switchGroupsOpen`, with `aria-current="page"` marking the active group (`navGroupId === group.id`). `switchGroup` already calls `setMobileOpen(false)` before `router.push(...)`, so selecting a group closes the mobile drawer; I also updated the coming-soon fallback `<button>` in the sidebar sub-menu to call `setMobileOpen(false)`.
+
+I added `{ label: "History", href: `${rewardsHome}/history` }` under `Rewards` in `buildNav`, then removed the duplicate `Join group` and `Create group` `<Link>` buttons from `<header>` in `frontend/src/app/(main)/groups/page.tsx`, the inline `"Add chore"` `<Link>` from the `"Chore tracking"` header in `frontend/src/app/(main)/groups/[groupId]/page.tsx`, and the inline `"Add reward"` `<button>` from the `"Possible rewards"` header in `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx`.
+
+> Show who completed a chore, hide Remove on completed chores, and align page headers
+
+In `frontend/src/app/(main)/groups/[groupId]/page.tsx`, I updated the status pill in both the `@3xl:hidden` card view and `@3xl:block` table row to render ``c.status === "completed" ? `Completed by ${assigneeName(c.assigneeId, members) ?? "Unknown"}` : s.label``, and updated the remove-button guard in `choreActions` to `c.createdBy !== CURRENT_USER.id || c.status === "completed"` so `Remove` and `Confirm?` are hidden on completed chores. In `"Points tracker"`, I switched member names from `whitespace-nowrap` to `whitespace-normal break-words` inside `min-w-0 flex-1` so long names wrap instead of overflowing.
+
+To align the page headers, I updated `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` to change the group name eyebrow from `text-[0.78rem] font-semibold uppercase tracking-[0.08em] text-[#9a7fb0]` to `text-base font-medium text-[#9a7fb0]` and the `<h1>` from `text-[1.85rem] font-bold leading-tight tracking-[-0.02em]` to `text-4xl font-bold leading-tight`, and changed the eyebrow in `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx` from `"Current group"` to `{group.name}`.

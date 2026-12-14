@@ -1,0 +1,57 @@
+# Frontend UI & Next.js Pages
+
+## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
+Creating frontend pages close to what the prototype looked like and setup for api connection.
+
+
+## Resource Usage
+
+Tool and Model(s) Used: Antigravity
+
+Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): ~$0.65 (estimated)
+
+## Chat Log
+
+> Split frontend/src/app/page.tsx into App Router pages under (main) with a shared sidebar using the existing lib/ helpers
+
+Read `frontend/src/app/page.tsx`. The page currently bundles the navy `#1e2d54` sidebar, mobile drawer state, toast banner, and chore/reward/leaderboard views into a single client component with inline `fetch` calls.
+
+Extracted the shell into `frontend/src/components/app-shell.tsx` as `AppShell`, moving `openMenu` and `mobileOpen` drawer state along with `NotifyContext` (`useNotify()`) and the timed toast banner there. Created `frontend/src/app/(main)/layout.tsx` to wrap `{children}` in `<AppShell>{children}</AppShell>`. Because the split pages read query parameters like `?panel=add` and `?panel=remove` via `useSearchParams()`, `AppShell` wraps `{children}` inside `<main>` with `<Suspense fallback={<p className="text-[#6b6590]">Loading…</p>}>` so Next.js doesn't error during rendering.
+
+Split the views under `frontend/src/app/(main)/` and replaced inline `fetch` calls with the existing `@/lib/chores`, `@/lib/rewards`, `@/lib/leaderboard`, and `@/lib/session` helpers:
+- `page.tsx` keeps the chores dashboard along with `ChoreModal` and `RemoveChoreModal`. To fix horizontal overflow on tablet widths where the `md:w-72` sidebar and right-hand points/rewards column shrink the chores card, switched the chore tracking `<section>` to a Tailwind container query (`@container self-start rounded-3xl border border-white/70 bg-[#f4f0f8]/90 p-5 sm:p-6`). Below `@3xl`, it renders a stacked card list (`@3xl:hidden`); at `@3xl` and up, it renders the `<table>` inside `@3xl:block` with `w-px whitespace-nowrap pl-2` on the action cell so `Claim`, `Complete`, and `Remove` stay compact on the right. Kept `stopPropagation()` on the card and table action wrappers (and card title button) so clicking actions doesn't trigger `setEditing(c)`.
+- `rewards/page.tsx` handles listing, creating, editing, deleting, and redeeming rewards using the shared `rounded-3xl border border-white/70 bg-[#f4f0f8]/90` surface and `useNotify()`.
+- `leaderboard/page.tsx` derives the active period from `periodFrom(searchParams.get("period"))` (returning `"month"` only when `value === "month"`, otherwise `"week"`). Selecting a tab sets `loading` so the `<ol>` stays visible at `opacity-60` while `getLeaderboard(...)` resolves, and updates the query string with `router.replace(..., { scroll: false })`.
+
+Also updated `STATUS_STYLE` for stronger contrast on the lavender card surface (`available`: `bg-[#fde8e6] text-[#9f1239]` with `bg-[#e11d48]` dot; `in_progress`: `bg-[#fff4cc] text-[#854d0e]` with `bg-[#eab308]` dot; `completed`: `bg-[#dcfce7] text-[#166534]` with `bg-[#16a34a]` dot) and bumped `inputClass`, labels, filter tabs, and sidebar links to `text-base` with `px-4 py-3` on inputs and `py-2.5` on action buttons.
+
+> Scope routes under /groups/[groupId]/ and add calendar and members views
+
+Added household context and background polling in `frontend/src/components/app-shell.tsx`:
+- `GroupsContext` (`useGroups()`) loads the user's households via `listGroups()` from `@/lib/groups` and exposes `{ groups, ready, refreshGroups }`.
+- `RefreshContext` (`useRefreshTick()`) increments `refreshTick` every 5 seconds (`REFRESH_MS = 5000`) and on `visibilitychange` whenever `document.visibilityState === "visible"`.
+- `ActiveGroupContext` (`ActiveGroupProvider` / `useGroup()`) provides the active `Group` resolved from the route.
+
+Created `frontend/src/app/(main)/groups/[groupId]/layout.tsx` (`HouseholdLayout`) to look up `Number(groupId)` in `useGroups()`. Once `ready` is true, if the group is valid it calls `saveDefaultGroup(group.id)` and renders `<ActiveGroupProvider group={group}>{children}</ActiveGroupProvider>`; if missing (or after leaving/being removed), it redirects to `pickDefaultGroup(groups)` or `/groups`. Updated `frontend/src/app/(main)/page.tsx` to wait for `ready` and call `router.replace(groupId == null ? "/groups" : householdPath(groupId))`.
+
+Moved the chores, rewards, and leaderboard pages under `frontend/src/app/(main)/groups/[groupId]/` so they read `group.id` from `useGroup()`, and wired `refreshTick` into the data-loading `useEffect` hooks across chores, rewards, leaderboard, calendar, and members. Each hook tracks `loaded = useRef(false)` so `.catch(...)` returns early on `cancelled || loaded.current`, preventing transient polling failures from wiping out already-rendered UI. Pages with mutations (chores, rewards, members) also guard the effect with `if (pending) return;` so polling doesn't race in-flight writes.
+
+Created `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` using standard `Date` math (`startDay = month.getDay()`, `cellCount = Math.ceil((startDay + new Date(year, monthIndex + 1, 0).getDate()) / 7) * 7`) inside an `overflow-x-auto` wrapper with `grid min-w-[560px] grid-cols-7 gap-[0.45rem]`. Each `min-h-[88px]` day cell applies `bg-white/70` for in-month dates, `opacity-40` for adjacent months, and `ring-2 ring-inset ring-[#9a7fb0]` for `today`. Chores matching `chore.due === toIso(date)` render up to two truncated `STATUS_STYLE` pills plus `+{due.length - 2} more`, with the status legend and `undated` chore count (`chores.filter((chore) => !chore.due).length`) below the grid.
+
+Created `frontend/src/app/(main)/groups/[groupId]/members/page.tsx` loading `getInviteCode(group.id)` and `listHouseholdMembers(group.id)` into an `xl:grid-cols-2` layout with `self-start` on both columns:
+- Left column: Invite code card that copies via `navigator.clipboard.writeText(inviteCode)` and falls back to ``notify(`Invite code: ${inviteCode}`)`` if clipboard access fails, plus a Leave household card that explains owners cannot leave when `group.role === "owner"` and otherwise gates `leaveGroup(group.id)` + `refreshGroups()` behind inline `confirmLeave` confirmation.
+- Right column: Members list showing avatar initial, `(you)` marker, `Owner` badge, and points, with owner-only removal (`isOwner && !you`) gated by inline `confirmId` confirmation (`dangerOutlineButton` / `dangerButton`) calling `removeMember(group.id, member.id)`.
+
+> Move Rewards to its own top-level sidebar tab and add inline group switching
+
+Updated `buildNav`, `itemActive`, and the sidebar markup in `frontend/src/components/app-shell.tsx`:
+- Added `householdPage(pathname)` (`pathname.match(/^\/groups\/\d+(\/[a-z]+)?$/)`) returning `""` on a household's chores page, `"/rewards"`, `"/calendar"`, etc. on sub-pages, or `null` outside a household.
+- Added a top-level `Rewards` item (`href: rewardsHome`, `ICONS.rewards`) with `Add reward` (`${rewardsHome}?panel=add`) and `Remove rewards` (`${rewardsHome}?panel=remove`) sub-items, and updated `itemActive` so `page === "/rewards"` highlights `Rewards` instead of `Chores`.
+- Kept `Chores` with `Add chore` (`${home}?panel=add`) and `Remove chore` (`${home}?panel=remove`), and added `Switch groups` under `Groups` (alongside `Invite member`, `Create group`, and `Join group`) to toggle `switchGroupsOpen` and render the list of `groups`. Clicking a household calls `switchGroup(group.id)` using `router.push(householdPath(groupId, householdPage(pathname) ?? ""))`, preserving the active sub-page across households.
+- Rendered a `Current Group:` summary block above `<nav>` whenever `navGroupId != null`.
+
+> Add RemoveRewardModal for ?panel=remove using the existing remove handler
+
+Inspected `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx`. The page reads `searchParams.get("panel") === "add"` to open `RewardModal`, and already has `confirmId`, `setConfirmId`, `pending`, and `remove(id)` (which calls `deleteReward(group.id, id)`, updates `rewards`, clears `confirmId`, and calls `notify("Reward removed")`), but `?panel=remove` isn't handled yet.
+
+Added `const panelRemove = searchParams.get("panel") === "remove";` and updated `closeModal` so it resets `creating`, `editing`, and `confirmId`, then calls `router.replace(pathname)` whenever `panelAdd || panelRemove` is true. Added `RemoveRewardModal` and rendered it when `panelRemove` is active, passing `rewards`, `pending`, `confirmId`, `setConfirmId`, `onClose={closeModal}`, and `onRemove={remove}`. Inside the modal, an Escape key listener triggers `onClose`, an empty `rewards` array renders `No rewards to remove.`, and each row shows `reward.title` and `${reward.cost} pts · ${reward.scope}` with inline `Cancel` / `Remove` confirmation driven by the shared `confirmId` and `pending` state.

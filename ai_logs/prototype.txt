@@ -1,0 +1,41 @@
+# Interactive HTML Prototype
+
+## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
+Quick prototype for proof of concept
+
+
+## Resource Usage
+
+Tool and Model(s) Used: Claude Code
+
+Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): ~$0.60 (estimated)
+
+## Chat Log
+
+> Build a standalone HTML/CSS/JS prototype in prototype/ for ChoreShare
+
+I can structure this as a single-page app without a router or build step using three files: `prototype/index.html`, `prototype/styles.css`, and `prototype/app.js`. Showing `#login-screen` on load and swapping to `#app` after sign-in lets all five views live as `.view` sections inside `<main class="main">`, toggled via `.active` while an IIFE in `app.js` holds the in-memory `state` and calls `renderAll()` to keep every panel in sync.
+
+I built out `prototype/index.html` with `#login-screen` (`#btn-google-login` and a prefilled `#login-form`), `#sidebar` (housing `#groups-menu`, `#chores-menu`, and `#mobile-toggle`), five view sections (`#view-dashboard`, `#view-calendar`, `#view-leaderboard`, `#view-groups`, and `#view-profile`), plus shared `#modal`/`#modal-backdrop` and `#toast` containers. In `prototype/styles.css`, I styled the shell around the five palette tokens (`--lavender-blush`, `--thistle`, `--lilac-ash`, `--dusty-mauve`, `--space-indigo`) with `Fraunces` display headings, `Outfit` body text, and responsive drawer rules at `760px`.
+
+For the demo identity in `prototype/app.js`, I kept `CURRENT_USER` fixed to `"Alex Rivera"` (`alex@umass.edu`) instead of adding an account switcher. Maintaining separate `yourPoints` balances per user would clutter the header and complicate redemption flows, so fixing Alex and seeding realistic roommate activity in `Maple House`—such as `"Take out trash"` already claimed by `"Jordan Lee"` and `"Wipe bathrooms"` completed by `"Sam Okonkwo"`—lets `#chore-tbody` demonstrate disabled `Claimed` and `Done` states alongside Alex's active `Complete` button. `#view-profile` displays name, email, sign-in methods, and group memberships, with `#btn-logout` returning to `#login-screen`.
+
+I added two groups under `groups`: `maple` (`"Maple House"`, 4 members, `role: "member"`, `tag: "Home"`) and `study` (`"Study Squad"`, 5 members, `role: "owner"`, `tag: "Owner"`), switchable from either `#groups-menu` or `#view-groups`. In `#view-dashboard`, `filteredChores()` filters `chores` by `state.groupId` and the `All` / `Available` / `Mine` / `Done` tabs. Claiming an available chore assigns it to `CURRENT_USER` and moves its status to `"claimed"`, while completing a claimed chore sets status to `"done"`, adds `chore.points` to `state.yourPoints`, and increments Alex's `week` and `month` totals in `members[state.groupId]`. `renderRewards()` populates `#reward-list` with `Pick dinner` (25 pts, Group), `Skip one chore` (40 pts, Group), and `Choose movie night` (20 pts, Personal), disabling `Redeem` whenever `state.yourPoints < r.cost` and deducting points on redemption.
+
+The `#chores-menu` submenu actions (`add-chore`, `remove-chore`, and `update-rewards`) drive the shared `#modal` via `promptAddChore()`, `promptRemoveChore()`, and `promptUpdateReward()`. In `promptAddChore()`, points are clamped with `Math.min(20, Math.max(1, points))` alongside the hint `"Point caps help prevent abuse of high-value chores."`
+
+For progress tracking and scheduling, `renderPointsMini()` sorts `members[state.groupId]` by `week` descending into `#points-mini` on the dashboard, and `renderLeaderboard()` reads `state.period` (`"week"` or `"month"`) for the `This week` / `This month` tabs on `#view-leaderboard`, scaling each `.bar` fill width against `ranked[0]?.[key] || 1` and highlighting Alex's row with `.you`. `renderCalendar()` builds a 7-column Sun–Sat grid in `#calendar-grid` wired to `#cal-prev` and `#cal-next`, rendering `.cal-event` pills colored by `available`, `claimed`, or `done`.
+
+> Fix calendar date offset, pill overflow, and mobile sidebar behavior
+
+I updated `prototype/app.js` across the date, modal/toast, and navigation handlers:
+
+In `formatDate(iso)`, parsing bare `YYYY-MM-DD` strings with `new Date(iso)` treated them as UTC midnight, which rolled dates back a day in US Eastern. Switching to `new Date(iso + "T12:00:00")` anchors the date at noon local time so the month/day label matches the stored ISO date. In `renderCalendar()`, I pinned `const today = new Date(2026, 9, 11);` (Oct 11, 2026) for consistent demo highlighting and capped day cell pills with `events.slice(0, 2)`, rendering a `+${events.length - 2}` overflow pill when `events.length > 2`.
+
+For navigation and quick actions, the `[data-action]` handler for `invite` and `create-group` now calls `toast(...)` directly instead of opening placeholder modals. Clicking any `.nav-link` or `.profile-btn` also calls `sidebar.classList.remove("open")` so the mobile drawer closes automatically after selecting a view, and `promptAddChore()` calls `showView("dashboard")` right after `closeModal()` so newly unshifted chores appear in the table immediately.
+
+I checked group switching into `Study Squad` as well: `updateGroupInfo()` updates `#view-dashboard .group-info` (`h2` and `.muted`), `#view-calendar .group-info h2`, `#view-leaderboard .group-info .eyebrow`, and `#your-points`, while `renderChores()` guards `if (!rows.length)` to display `"No chores in this filter."` when a group has no chores yet. Note that `state.yourPoints` (starting at `42`) stays shared across groups for demo simplicity, while `renderLeaderboard()` and `renderPointsMini()` pull per-group `week` and `month` totals from `members[state.groupId]`.
+
+> Where should these files go for GitHub Pages hosting?
+
+Copy `index.html`, `styles.css`, and `app.js` into a `docs/` folder at the repository root. Since the prototype has no build step or external dependencies beyond Google Fonts, GitHub Pages can serve the `docs/` directory directly as static files.
