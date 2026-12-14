@@ -132,7 +132,56 @@ ls
 
 ---
 
-## 2. Set up Supabase and Google sign-in
+## 2. Create the environment files
+
+From the repository root, copy the provided example files:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+```
+
+On Windows, you can alternatively copy each `.env.example` file in File Explorer and rename the copies to `.env` (backend) and `.env.local` (frontend).
+
+Open both new files in a text editor (VS Code, TextEdit, Notepad, nano, etc.). Replace every placeholder with your actual configuration values, then save.
+
+### Backend environment file
+
+**`backend/.env`**
+
+```env
+SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+SUPABASE_KEY=your-supabase-secret-key
+DATABASE_URL=postgresql://username:password@host:5432/database
+```
+
+### Frontend environment file
+
+**`frontend/.env.local`**
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+NEXT_PUBLIC_SUPABASE_KEY=your-supabase-publishable-key
+```
+
+### Important configuration rules
+
+- Both environment files must use the **same Supabase project URL**.
+- The backend receives the **secret** key.
+- The frontend receives the **publishable** key.
+- Never place the backend secret key in a `NEXT_PUBLIC_` environment variable.
+- Replace all placeholder values with actual credentials.
+- Do not commit `.env` or `.env.local` files. These files are ignored under `backend/` and `frontend/`.
+- Restart the application after changing environment variables.
+
+For local evaluation, use a dedicated Supabase project and avoid storing sensitive or production data.
+
+---
+
+## 3. Optional: Set up Supabase and Google sign-in 
+
+Follow these steps if you want to recreate the database and configure authentication. 
 
 ### A. Create the project and tables
 
@@ -251,52 +300,6 @@ This schema creates the five primary database tables used by ChoreShare: `users`
 4. Copy the **Secret** key (older name: **service_role**) for the backend. Click **Reveal** if necessary.
 
 > **Security:** The backend secret key and Google OAuth client secret must remain private. Never commit them to GitHub, include them in frontend code, or share them publicly.
-
----
-
-## 3. Create the environment files
-
-From the repository root, copy the provided example files:
-
-```bash
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env.local
-```
-
-On Windows, you can alternatively copy each `.env.example` file in File Explorer and rename the copies to `.env` (backend) and `.env.local` (frontend).
-
-Open both new files in a text editor (VS Code, TextEdit, Notepad, nano, etc.). Replace every placeholder with your actual configuration values, then save.
-
-### Backend environment file
-
-**`backend/.env`**
-
-```env
-SUPABASE_URL=https://abcdefghijklmnop.supabase.co
-SUPABASE_KEY=your-supabase-secret-key
-```
-
-### Frontend environment file
-
-**`frontend/.env.local`**
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
-NEXT_PUBLIC_SUPABASE_KEY=your-supabase-publishable-key
-```
-
-### Important configuration rules
-
-- Both environment files must use the **same Supabase project URL**.
-- The backend receives the **secret** key.
-- The frontend receives the **publishable** key.
-- Never place the backend secret key in a `NEXT_PUBLIC_` environment variable.
-- Replace all placeholder values with actual credentials.
-- Do not commit `.env` or `.env.local` files. These files are ignored under `backend/` and `frontend/`.
-- Restart the application after changing environment variables.
-
-For local evaluation, use a dedicated Supabase project and avoid storing sensitive or production data.
 
 ---
 
