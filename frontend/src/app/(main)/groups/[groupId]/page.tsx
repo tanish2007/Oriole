@@ -157,7 +157,7 @@ function RemoveChoreModal({
           </p>
         ) : (
           <ul className="flex flex-col gap-2 overflow-y-auto">
-            {chores.filter(chore => chore.assigneeId === CURRENT_USER.id && chore.status != "completed").map((chore) => {
+            {chores.map((chore) => {
               const confirming = confirmId === chore.id;
               const name = assigneeName(chore.assigneeId, members);
               return (
@@ -899,7 +899,7 @@ export default function ChoresPage() {
       )}
       {removeOpen && (
         <RemoveChoreModal
-          chores={chores.filter((chore) => chore.createdBy === CURRENT_USER.id)}
+          chores={chores.filter((chore) => chore.createdBy === CURRENT_USER.id && chore.status !== "completed")}
           members={members}
           pending={pending}
           onClose={closeRemove}
