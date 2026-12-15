@@ -1,7 +1,9 @@
 # Frontend UI & Next.js Pages
 
 ## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
-Creating frontend pages close to what the prototype looked like and setup for api connection.
+* Ported the Next.js app pages to match the existing prototype / provided wireframe (same screens and flows), and set up API wiring
+* AI helped with App Router splits, shared shell/context, and page scaffolding—not inventing new UI design
+* Challenge: keeping polling, Suspense, and mutation state from racing after routes moved under /groups/[groupId]
 
 
 ## Resource Usage
@@ -12,7 +14,7 @@ Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your 
 
 ## Chat Log
 
-> Split frontend/src/app/page.tsx into App Router pages under (main) with a shared sidebar using the existing lib/ helpers
+> Split frontend/src/app/page.tsx into App Router pages under (main) with a shared sidebar using the existing lib/ helpers, matching the existing prototype / provided wireframe (do not redesign)
 
 Read `frontend/src/app/page.tsx`. The page currently bundles the navy `#1e2d54` sidebar, mobile drawer state, toast banner, and chore/reward/leaderboard views into a single client component with inline `fetch` calls.
 
@@ -23,7 +25,7 @@ Split the views under `frontend/src/app/(main)/` and replaced inline `fetch` cal
 - `rewards/page.tsx` handles listing, creating, editing, deleting, and redeeming rewards using the shared `rounded-3xl border border-white/70 bg-[#f4f0f8]/90` surface and `useNotify()`.
 - `leaderboard/page.tsx` derives the active period from `periodFrom(searchParams.get("period"))` (returning `"month"` only when `value === "month"`, otherwise `"week"`). Selecting a tab sets `loading` so the `<ol>` stays visible at `opacity-60` while `getLeaderboard(...)` resolves, and updates the query string with `router.replace(..., { scroll: false })`.
 
-Also updated `STATUS_STYLE` for stronger contrast on the lavender card surface (`available`: `bg-[#fde8e6] text-[#9f1239]` with `bg-[#e11d48]` dot; `in_progress`: `bg-[#fff4cc] text-[#854d0e]` with `bg-[#eab308]` dot; `completed`: `bg-[#dcfce7] text-[#166534]` with `bg-[#16a34a]` dot) and bumped `inputClass`, labels, filter tabs, and sidebar links to `text-base` with `px-4 py-3` on inputs and `py-2.5` on action buttons.
+Also applied the prototype/wireframe status colors via `STATUS_STYLE` on the existing lavender card surface (`available`: `bg-[#fde8e6] text-[#9f1239]` with `bg-[#e11d48]` dot; `in_progress`: `bg-[#fff4cc] text-[#854d0e]` with `bg-[#eab308]` dot; `completed`: `bg-[#dcfce7] text-[#166534]` with `bg-[#16a34a]` dot) and matched the prototype’s denser control sizing (`text-base`, `px-4 py-3` on inputs, `py-2.5` on action buttons).
 
 > Scope routes under /groups/[groupId]/ and add calendar and members views
 

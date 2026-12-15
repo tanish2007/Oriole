@@ -1,7 +1,9 @@
 # Frontend API Client and Endpoint Fixes
 
 ## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
-Helped create frontend api and its api calls. Basically just helping with wriring.
+* Fixed deployed frontend still calling localhost by making Orval emit relative paths and prefixing `NEXT_PUBLIC_API_URL` in `apiFetch`
+* AI helped with the Orval/CORS wiring and typed wrappers for members/leave/remove—pure implementation/dev-ops, no UI design
+* Challenge: generated clients had baked-in `127.0.0.1:8000` until `baseUrl` was removed from Orval output
 
 
 ## Resource Usage

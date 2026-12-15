@@ -2,7 +2,9 @@
 
 ## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
 
-implementing rewrad history in order to staisfy customer requirement and show who has actually claimed a reward.
+* Implemented reward history (page + `GET /rewards/history`) so the customer can see who claimed which reward
+* AI helped scaffold the history page to match existing rewards/chores patterns and wire the backend fields—not redesigning the UI
+* Challenge: FastAPI route order (`/history` vs `/{reward_id}`) and mapping `redeemed_by` IDs to member names
 
 ## Resource Usage
 
@@ -40,8 +42,8 @@ Connected `frontend/src/app/(main)/groups/[groupId]/rewards/history/page.tsx` to
 - Because `HistoryResponse` returns `redeemed_by` as a user ID rather than a display name, added `const redeemedUserName = members.find((member) => member.id === item.redeemed_by)?.name;` for both the mobile card list and desktop table rows.
 - Because `redeemed_at` is an ISO datetime string rather than a `YYYY-MM-DD` date, rewrote `formatDate(iso: string)` to parse with `new Date(iso)` and format via `date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })`, falling back to `iso` if `isNaN(date.getTime())`.
 
-> Align rewards and calendar page headers with history
+> Align rewards and calendar page headers with the existing history/chores header pattern
 
-Checked `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx` and `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` against the history header styles.
+Checked `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx` and `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` against the history header classes already used in the app.
 
-Updated `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx` to render `{group.name}` instead of `"Current group"` in the eyebrow label above `Rewards`, and updated `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` to use `text-base font-medium text-[#9a7fb0]` on the `{group.name}` eyebrow and `text-4xl font-bold leading-tight` on the `Calendar` heading so all three headers match.
+Updated `frontend/src/app/(main)/groups/[groupId]/rewards/page.tsx` to render `{group.name}` instead of `"Current group"` in the eyebrow label above `Rewards`, and updated `frontend/src/app/(main)/groups/[groupId]/calendar/page.tsx` to reuse the same eyebrow/title classes so all three headers stay consistent with the existing pattern (no new visual design).

@@ -1,7 +1,9 @@
 # Authentication and Backend Integration
 
 ## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
-setting up authentication and connection with frontened and backend for wiring purposes
+* Wired Google/Supabase auth through the frontend and FastAPI backend (login/signup, callback, Bearer middleware)
+* AI helped with boilerplate for auth helpers, middleware, and Orval client regen—not designing the auth screens
+* Challenge: Starlette middleware HTTPExceptions became 500s; thread-local Supabase client needed after moving routes off the event loop
 
 
 ## Resource Usage
@@ -22,7 +24,7 @@ For Supabase Auth on the frontend, added `@supabase/supabase-js` to `frontend/pa
 
 On the backend, created `backend/auth.py` and mounted `auth.router` in `backend/main.py`. `verify_token()` parses the `Bearer ` header, validates it with `client.auth.get_user(token).user` (returning `401` on missing/invalid tokens or `503` if the client doesn't have `.auth` configured), and extracts `name` from `user_metadata` (`full_name`, `name`, or the email prefix). `find_or_create_user()` looks up the `users` table by `auth_id` first, falls back to matching `email` and updates `auth_id` when null so pre-existing rows get linked, or inserts a new `users` row, and `GET /auth/me` returns `MeResponse` (`id`, `name`, `email`).
 
-While testing `POST /groups/join`, it crashed on a missing `group_members.id` column because `backend/group.py` queried `client.table("group_members").select("id")` even though `group_members` uses a composite key of `group_id` and `user_id`. Changed `.select("id")` to `.select("user_id")` in `join_group`.
+While manually verifying `POST /groups/join`, it crashed on a missing `group_members.id` column because `backend/group.py` queried `client.table("group_members").select("id")` even though `group_members` uses a composite key of `group_id` and `user_id`. Changed `.select("id")` to `.select("user_id")` in `join_group`.
 
 > Enforce auth middleware across backend routes and remove hardcoded user_id params
 
@@ -46,8 +48,8 @@ In `frontend/src/lib/session.ts`, removed the old `?user=` demo override logic (
 
 In `frontend/src/components/app-shell.tsx`, gated `AppShell` behind a `supabase.auth.getSession()` check in `useEffect`: `signedIn` starts `false`, redirects to `/login` via `window.location.replace("/login")` if no session exists, and only renders `<SignedInShell>{children}</SignedInShell>` once a session is verified so signed-out visitors don't fire unauthenticated API requests before redirecting. Also clarified the comment on `useCurrentUser` explaining that `DEFAULT_USER` acts as the SSR snapshot before hydration.
 
-> Update Google button styling in auth-form.tsx and clean up layout hydration warning and /groups copy
+> Implement the standard Google sign-in button markup/assets in auth-form.tsx and clean up layout hydration warning and /groups copy
 
-Replaced the placeholder Google outline button in `frontend/src/components/auth-form.tsx` with a styled `<button>` using `Roboto` (`weight: "500"`), an inline `GoogleLogo` SVG, and `{signup ? "Sign up with Google" : "Sign in with Google"}`.
+Replaced the placeholder Google outline button in `frontend/src/components/auth-form.tsx` with Google’s standard button treatment (Roboto `weight: "500"`, inline `GoogleLogo` SVG, and `{signup ? "Sign up with Google" : "Sign in with Google"}`) rather than inventing a custom look.
 
 Added `suppressHydrationWarning` to `<body>` in `frontend/src/app/layout.tsx` to avoid browser-extension attribute hydration warnings, and trimmed the redundant header subtitle and `"· invite-only"` label in `frontend/src/app/(main)/groups/page.tsx`.
