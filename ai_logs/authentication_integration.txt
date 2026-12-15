@@ -1,0 +1,55 @@
+# Authentication and Backend Integration
+
+## Main takeaways (You must write this section manually and without AI assistance. The purpose is for you to reflect on what you did and practice articulating that for others.)
+* Wired Google/Supabase auth through the frontend and FastAPI backend (login/signup, callback, Bearer middleware)
+* AI helped with boilerplate for auth helpers, middleware, and Orval client regen—not designing the auth screens
+* Challenge: Starlette middleware HTTPExceptions became 500s; thread-local Supabase client needed after moving routes off the event loop
+
+
+## Resource Usage
+
+Tool and Model(s) Used: Claude Code
+
+Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): ~$0.85 (estimated)
+
+## Chat Log
+
+> Add /login and /signup pages and wire up Google sign-in with Supabase Auth and GET /auth/me
+
+Looking at `frontend/src/components/app-shell.tsx`, `Fraunces` and `Outfit` are currently loaded there, which only wraps `(main)` routes. I moved both font definitions into `frontend/src/app/layout.tsx` alongside `Geist_Mono` so `--font-display` and `--font-sans` work on the auth pages as well, removed the duplicate setup from `app-shell.tsx`, and added a `permanent: false` redirect from `/` to `/login` in `frontend/next.config.ts`.
+
+Created `frontend/src/components/auth-form.tsx` (`AuthForm` taking `mode: "login" | "signup"`) with `SHOW_GOOGLE = true` so the Google button can be toggled easily, client-side `validate()` checking name, email format, 8+ character passwords on signup, and matching password confirmation, plus a `Field` helper wiring `aria-invalid` and `aria-describedby` to each input's error message. For now `submitAuth` is stubbed and routes to `/groups`. Added `frontend/src/app/(auth)/login/page.tsx` and `frontend/src/app/(auth)/signup/page.tsx` rendering `AuthForm`.
+
+For Supabase Auth on the frontend, added `@supabase/supabase-js` to `frontend/package.json` and created `frontend/src/lib/supabase.ts` (`authConfigured = Boolean(url && key)` with `createClient`) and `frontend/src/lib/auth.ts` with `signInWithGoogle()` (redirecting to `${window.location.origin}/auth/callback`), `completeSignIn(accessToken)` (calling `GET /auth/me` and saving the user under `SIGNED_IN_KEY = "choreshareUser"` in `localStorage`), and `signOut()`. Added `frontend/src/app/auth/callback/page.tsx` listening to `supabase.auth.onAuthStateChange` and checking `supabase.auth.getSession()` with a 15-second timeout fallback before calling `completeSignIn(session.access_token)` and redirecting via `window.location.replace("/groups")`. Updated `frontend/src/lib/session.ts` with `signedInUser()` reading `choreshareUser` from `localStorage` (`DEFAULT_USER` fallback) and added a `Sign out` button calling `signOut()` in `frontend/src/app/(main)/profile/page.tsx`.
+
+On the backend, created `backend/auth.py` and mounted `auth.router` in `backend/main.py`. `verify_token()` parses the `Bearer ` header, validates it with `client.auth.get_user(token).user` (returning `401` on missing/invalid tokens or `503` if the client doesn't have `.auth` configured), and extracts `name` from `user_metadata` (`full_name`, `name`, or the email prefix). `find_or_create_user()` looks up the `users` table by `auth_id` first, falls back to matching `email` and updates `auth_id` when null so pre-existing rows get linked, or inserts a new `users` row, and `GET /auth/me` returns `MeResponse` (`id`, `name`, `email`).
+
+While manually verifying `POST /groups/join`, it crashed on a missing `group_members.id` column because `backend/group.py` queried `client.table("group_members").select("id")` even though `group_members` uses a composite key of `group_id` and `user_id`. Changed `.select("id")` to `.select("user_id")` in `join_group`.
+
+> Enforce auth middleware across backend routes and remove hardcoded user_id params
+
+Right now `backend/auth.py` only verifies tokens on `/auth/me`, and the route handlers in `chores.py`, `rewards.py`, and `group.py` still trust `user_id` / `owner_id` passed from the client.
+
+Added `require_auth(request: Request, call_next)` middleware in `backend/auth.py` that skips `request.method == "OPTIONS"` and `PUBLIC_PATHS = {"/", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}`. Because raising `HTTPException` directly inside Starlette HTTP middleware bypasses FastAPI's exception handler and turns into a 500, `require_auth` catches `HTTPException` and returns a `JSONResponse` directly. It runs `find_or_create_user(verify_token(header))` inside `run_in_threadpool` so the synchronous Supabase client doesn't block the event loop, stores the result on `request.state.user`, and exposes `current_user` and `current_user_id` dependencies for routes.
+
+In `backend/main.py`, added `security_scheme = HTTPBearer(auto_error=False)` to `FastAPI(..., dependencies=[Depends(security_scheme)])` so `/docs` and OpenAPI include Bearer auth, and registered `app.middleware("http")(auth.require_auth)` before `app.add_middleware(CORSMiddleware, ...)`. Starlette executes middleware in reverse registration order, so `CORSMiddleware` runs outermost and handles `OPTIONS` preflight before `require_auth` inspects headers.
+
+Updated every endpoint across `backend/chores.py`, `backend/rewards.py`, and `backend/group.py` to take `user_id: int = Depends(current_user_id)` and removed `user_id` / `owner_id` from `ChoreCreate`, `RewardCreate`, `GroupCreate`, `GroupJoin`, and query parameters. Also converted those route handlers from `async def` to `def` because they call synchronous `supabase` client methods—keeping them `async def` blocks the event loop instead of letting FastAPI dispatch them across its worker threadpool.
+
+Switching routes to the threadpool also exposed an issue in `backend/db.py`: `get_supabase()` was calling `create_client(url, key)` on every request, while sharing a single global client across threads fails under concurrent loads with `httpx.ReadError`. Stored one client per thread via `threading.local()` in `get_supabase()`, memoized `_shared_demo_client()` with `@lru_cache` so the in-memory fallback isn't recreated on each call, simplified `member_name_map()` in `backend/db.py` to query `users` (`id, name`) directly, and removed the unused `"profiles"` table from `backend/memory.py`.
+
+> Regenerate client API, attach Bearer auth in apiFetch, and remove ?user= demo overrides
+
+Regenerated the typed client with Orval (`^7.21.0`), which added `frontend/src/lib/api/gen/auth.ts` (`me()` and `getMeUrl()`) and `meResponse.ts`, and removed `user_id` / `owner_id` fields and the old `*Params` files from `chores.ts`, `groups.ts`, and `rewards.ts`.
+
+Updated `apiFetch` in `frontend/src/lib/api/fetch.ts` to read the current session from `supabase.auth.getSession()` and attach `Authorization: Bearer <access_token>` whenever an `Authorization` header isn't already provided, and to redirect to `/login` on `401` responses outside `/auth/callback`. Updated `completeSignIn` in `frontend/src/lib/auth.ts` to call `auth.me(...)` with the Bearer header, removed `CURRENT_USER` / `user_id` / `owner_id` arguments across `frontend/src/lib/chores.ts`, `frontend/src/lib/rewards.ts`, `frontend/src/lib/groups.ts`, and `frontend/src/lib/leaderboard.ts`, and deleted the unused `frontend/src/lib/routes.ts`.
+
+In `frontend/src/lib/session.ts`, removed the old `?user=` demo override logic (`USER_OVERRIDE_KEY`, `DEMO_USER_NAMES`, `demoUserId()`, and `BASE_USER`), leaving `export const CURRENT_USER = signedInUser() ?? DEFAULT_USER;`.
+
+In `frontend/src/components/app-shell.tsx`, gated `AppShell` behind a `supabase.auth.getSession()` check in `useEffect`: `signedIn` starts `false`, redirects to `/login` via `window.location.replace("/login")` if no session exists, and only renders `<SignedInShell>{children}</SignedInShell>` once a session is verified so signed-out visitors don't fire unauthenticated API requests before redirecting. Also clarified the comment on `useCurrentUser` explaining that `DEFAULT_USER` acts as the SSR snapshot before hydration.
+
+> Implement the standard Google sign-in button markup/assets in auth-form.tsx and clean up layout hydration warning and /groups copy
+
+Replaced the placeholder Google outline button in `frontend/src/components/auth-form.tsx` with Google’s standard button treatment (Roboto `weight: "500"`, inline `GoogleLogo` SVG, and `{signup ? "Sign up with Google" : "Sign in with Google"}`) rather than inventing a custom look.
+
+Added `suppressHydrationWarning` to `<body>` in `frontend/src/app/layout.tsx` to avoid browser-extension attribute hydration warnings, and trimmed the redundant header subtitle and `"· invite-only"` label in `frontend/src/app/(main)/groups/page.tsx`.
