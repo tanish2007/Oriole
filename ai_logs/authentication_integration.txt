@@ -14,7 +14,7 @@ Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your 
 
 ## Chat Log
 
-> Add /login and /signup pages and wire up Google sign-in with Supabase Auth and GET /auth/me
+> Add /login and /signup pages following wireframe and wire up Google sign-in with Supabase Auth and GET /auth/me
 
 Looking at `frontend/src/components/app-shell.tsx`, `Fraunces` and `Outfit` are currently loaded there, which only wraps `(main)` routes. I moved both font definitions into `frontend/src/app/layout.tsx` alongside `Geist_Mono` so `--font-display` and `--font-sans` work on the auth pages as well, removed the duplicate setup from `app-shell.tsx`, and added a `permanent: false` redirect from `/` to `/login` in `frontend/next.config.ts`.
 
