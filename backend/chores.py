@@ -139,6 +139,8 @@ def delete_chore(chore_id: int, user_id: int = Depends(current_user_id)):
     chore = load_chore(client, chore_id, user_id)
     if chore["created_by"] != user_id:
         raise HTTPException(status_code=403, detail="Only the creator can remove this chore.")
+    if chore["status"] == "completed":
+        raise HTTPException(status_code=403, detail="Cannot delete a completed chore.")
     client.table("chores").delete().eq("id", chore_id).execute()
 
 

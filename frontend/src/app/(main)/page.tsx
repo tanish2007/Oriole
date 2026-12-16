@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useGroups } from "@/components/app-shell";
 import { householdPath, pickDefaultGroup } from "@/lib/session";
 
+
 /** Opens the default household, or the groups page when the user has none. */
 export default function HomePage() {
   const router = useRouter();

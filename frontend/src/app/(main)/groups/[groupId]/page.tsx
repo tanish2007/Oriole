@@ -29,6 +29,7 @@ import {
 import { getLeaderboard, type LeaderboardEntry } from "@/lib/leaderboard";
 import { type Reward, listRewards, redeemReward } from "@/lib/rewards";
 import { householdPath } from "@/lib/session";
+import { playChoreComplete, primeSound } from "@/lib/sound";
 
 const FILTERS = ["All", "Available", "Mine", "Done"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -148,11 +149,11 @@ function RemoveChoreModal({
           Remove chore
         </h2>
         <p className="-mt-2 text-base text-[#6b6590]">
-          You can remove chores you added.
+          You can remove any uncompleted chores you&apos;ve created.
         </p>
         {chores.length === 0 ? (
           <p className="text-base text-[#6b6590]">
-            You haven&apos;t added any chores yet.
+            You don&apos;t have any uncompleted chores.
           </p>
         ) : (
           <ul className="flex flex-col gap-2 overflow-y-auto">
@@ -433,9 +434,11 @@ export default function ChoresPage() {
 
   const complete = async (id: number) => {
     if (pending) return;
+    primeSound();
     setPending(true);
     try {
       const { chore, points } = await completeChore(id);
+      playChoreComplete();
       setChores((current) =>
         current.map((item) => (item.id === chore.id ? chore : item)),
       );
@@ -896,7 +899,7 @@ export default function ChoresPage() {
       )}
       {removeOpen && (
         <RemoveChoreModal
-          chores={chores.filter((chore) => chore.createdBy === CURRENT_USER.id)}
+          chores={chores.filter((chore) => chore.createdBy === CURRENT_USER.id && chore.status !== "completed")}
           members={members}
           pending={pending}
           onClose={closeRemove}

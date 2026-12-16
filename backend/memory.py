@@ -13,6 +13,17 @@ class _Result:
         self.data = data
 
 
+class _NotFilter:
+    """Subset of PostgREST `.not_` used by rewards history."""
+
+    def __init__(self, query: "_Query"):
+        self.query = query
+
+    def is_(self, key: str, value):
+        self.query.filters.append(("not_is", key, value))
+        return self.query
+
+
 class _Query:
     def __init__(self, name: str, rows: list[dict], sequences: dict[str, int]):
         self.name = name
@@ -22,9 +33,14 @@ class _Query:
         self.columns: list[str] | None = None
         self.order_key: str | None = None
         self.order_desc = False
+        self.limit_n: int | None = None
         self.one = False
         self.op = "select"
         self.payload: dict | None = None
+
+    @property
+    def not_(self) -> _NotFilter:
+        return _NotFilter(self)
 
     def select(self, columns: str = "*"):
         self.op = "select"
@@ -53,9 +69,17 @@ class _Query:
         self.filters.append(("in", key, set(values)))
         return self
 
+    def is_(self, key: str, value):
+        self.filters.append(("is", key, value))
+        return self
+
     def order(self, key: str, desc: bool = False):
         self.order_key = key
         self.order_desc = desc
+        return self
+
+    def limit(self, count: int):
+        self.limit_n = count
         return self
 
     def single(self):
@@ -67,6 +91,18 @@ class _Query:
             current = row.get(key)
             if kind == "in":
                 if current not in value:
+                    return False
+            elif kind == "is":
+                if value == "null":
+                    if current is not None:
+                        return False
+                elif current != value:
+                    return False
+            elif kind == "not_is":
+                if value == "null":
+                    if current is None:
+                        return False
+                elif current == value:
                     return False
             elif current != value:
                 return False
@@ -88,6 +124,13 @@ class _Query:
                 stored.setdefault("assignee_id", None)
                 stored.setdefault("due", None)
                 stored.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+            if self.name == "group_members":
+                stored.setdefault("points", 0)
+                stored.setdefault("week_points", 0)
+                stored.setdefault("month_points", 0)
+            if self.name == "rewards":
+                stored.setdefault("redeemed_by", None)
+                stored.setdefault("redeemed_at", None)
             self.rows.append(stored)
             data = [dict(stored)]
         elif self.op == "update":
@@ -109,6 +152,8 @@ class _Query:
             matched = [self._project(row) for row in self.rows if self._matches(row)]
             if self.order_key:
                 matched.sort(key=lambda row: row.get(self.order_key) or "", reverse=self.order_desc)
+            if self.limit_n is not None:
+                matched = matched[: self.limit_n]
             data = matched
 
         if self.one:

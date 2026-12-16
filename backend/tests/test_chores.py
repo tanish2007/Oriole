@@ -197,3 +197,73 @@ def test_claim_then_complete_flow(client, auth_header, db):
     assert done.status_code == 200
     assert done.json()["chore"]["status"] == "completed"
     assert done.json()["points"] == start + 8
+
+
+# --- Authorization -------------------------------------------------------------
+
+
+def test_create_chore_rejects_non_member(client, auth_header, as_user):
+    as_user(8)
+
+    response = client.post(
+        "/chores",
+        headers=auth_header,
+        json={"group_id": 1, "title": "Sweep", "points": 5},
+    )
+
+    assert response.status_code == 403
+
+
+def test_list_chores_rejects_non_member(client, auth_header, as_user):
+    as_user(8)
+
+    response = client.get("/chores", headers=auth_header, params={"group_id": 1})
+
+    assert response.status_code == 403
+
+
+def test_get_chore_rejects_non_member(client, auth_header, as_user):
+    as_user(8)
+
+    response = client.get("/chores/1", headers=auth_header)
+
+    assert response.status_code == 403
+
+
+def test_delete_chore_rejects_non_creator(client, auth_header):
+    # Chore 3 was created by user 2.
+    response = client.delete("/chores/3", headers=auth_header)
+
+    assert response.status_code == 403
+    assert "creator" in response.json()["detail"].lower()
+
+
+# --- Cross-router golden path --------------------------------------------------
+
+
+def test_claim_complete_redeem_updates_points(client, auth_header, db):
+    before = next(m for m in db.tables["group_members"] if m["user_id"] == 1)
+    start_points = before["points"]
+
+    claim = client.post("/chores/1/claim", headers=auth_header)
+    assert claim.status_code == 200
+
+    complete = client.post("/chores/1/complete", headers=auth_header)
+    assert complete.status_code == 200
+    after_complete = complete.json()["points"]
+    assert after_complete == start_points + 10
+
+    redeem = client.post("/rewards/3/redeem", headers=auth_header)
+    assert redeem.status_code == 200
+    assert redeem.json()["points"] == after_complete - 15
+
+    member = next(m for m in db.tables["group_members"] if m["user_id"] == 1)
+    assert member["points"] == after_complete - 15
+
+    listed = client.get("/rewards", headers=auth_header, params={"group_id": 1})
+    assert listed.status_code == 200
+    assert all(reward["id"] != 3 for reward in listed.json())
+
+    history = client.get("/rewards/history", headers=auth_header, params={"group_id": 1})
+    assert history.status_code == 200
+    assert any(item["id"] == 3 and item["redeemed_by"] == 1 for item in history.json())
